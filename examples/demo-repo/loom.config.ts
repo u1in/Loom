@@ -1,4 +1,6 @@
 import { defineConfig } from '@u1in/loom-core';
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
+import { suffixPlugin } from '@u1in/loom-plugin-suffix';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 import type { LoomPlugin } from '@u1in/loom-core';
 import { artifactCheck } from './artifact-check';
@@ -25,12 +27,19 @@ export default defineConfig({
     { name: 'release-notes', source: 'src/skills/release-notes' },
     { name: 'budget-demo', source: 'src/skills/budget-demo' },
   ],
-  commonNotice: { file: 'src/partials/notice.md' },
   variables: { PROJECT_NAME: 'Loom Demo' },
   injections: {
-    text: [{ id: 'footer', position: 'bottom', content: 'Built for {{PROJECT_NAME}}.' }],
     metadata: [{ path: 'category', value: 'demo' }],
   },
-  plugins: [gitCheck, installDoc(), artifactCheck],
+  plugins: [
+    prefixPlugin({
+      skills: ['pr-review', 'budget-demo'],
+      content: [{ file: 'src/partials/notice.md' }],
+    }),
+    suffixPlugin({ content: ['Built for {{PROJECT_NAME}}.'] }),
+    gitCheck,
+    installDoc(),
+    artifactCheck,
+  ],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'Loom Demo' }],
 });

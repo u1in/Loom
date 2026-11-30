@@ -4,13 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { build, hashFiles } from '../src/pipeline';
 import { defineConfig } from '../src/config';
+import { prefixPlugin } from '../../plugin-prefix/src';
+import type { PrefixPluginOptions } from '../../plugin-prefix/src';
+import { suffixPlugin } from '../../plugin-suffix/src';
 import type { LoadedConfig, LoomPlugin } from '../src/types';
 const dirs: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
-const fixture = async () => {
+const fixture = async (prefix: PrefixPluginOptions['content'] = ['Notice {{name}}']) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'loom-test-'));
   dirs.push(root);
   await mkdir(path.join(root, 'src'));
@@ -24,15 +27,13 @@ const fixture = async () => {
     output: 'dist',
     skills: [{ name: 'demo', source: 'src' }],
     variables: { PROJECT: 'World' },
-    commonNotice: 'Notice {{name}}',
     injections: {
-      text: [
-        { id: 'one', position: 'top', content: 'Top 1' },
-        { id: 'two', position: 'top', content: 'Top 2' },
-        { id: 'end', position: 'bottom', content: 'Bottom' },
-      ],
       metadata: [{ path: 'a.b', value: 1 }],
     },
+    plugins: [
+      prefixPlugin({ content: [...prefix, 'Top 1', 'Top 2'] }),
+      suffixPlugin({ content: ['Bottom'] }),
+    ],
     replacements: [{ search: 'TOKEN', replace: 'Replaced' }],
   };
   return { root, config, output: path.join(root, 'dist/skills/demo/SKILL.md') };
@@ -80,18 +81,17 @@ describe('build', () => {
     await build(config, { checkDeterminism: true });
   });
   it('weaves multiple notices in order, adjusts headings and interpolates link targets', async () => {
-    const { root, config, output } = await fixture();
+    const { root, config, output } = await fixture([
+      { file: 'notice.md', headingShift: 1 },
+      { file: 'second.md', headingShift: 0 },
+      'Last',
+    ]);
     await writeFile(
       path.join(root, 'notice.md'),
       '# First\n\n## Nested\n\n[link]({{BASE}}/{{name}})\n\n![image]({{BASE}}/image.png)\n\n[ref][target]\n\n[target]: {{BASE}}/reference\n',
     );
     await writeFile(path.join(root, 'second.md'), '# Second\n');
     config.variables = { ...config.variables, BASE: 'https://example.test' };
-    config.commonNotice = [
-      { file: 'notice.md', headingShift: 1 },
-      { file: 'second.md', headingShift: 0 },
-      'Last',
-    ];
     await build(config);
     const md = await readFile(output, 'utf8');
     expect(md).toContain('## First');
@@ -106,35 +106,25 @@ describe('build', () => {
     await writeFile(path.join(root, 'notice.md'), '###### Too deep\n');
     await expect(build(config)).rejects.toThrow('exceeds valid levels');
   });
-  it('aligns common headings with the first skill heading and preserves their relative depth', async () => {
+  it('preserves prefix headings unless an explicit file heading shift is set', async () => {
     const { root, config, output } = await fixture();
     config.injections = undefined;
     await writeFile(path.join(root, 'notice.md'), '## Notice\n\n### Detail\n');
-    config.commonNotice = [{ file: 'notice.md' }];
-    for (const [heading, expected] of [
-      ['#', '##'],
-      ['##', '###'],
-      ['###', '####'],
-    ]) {
-      await writeFile(
-        path.join(root, 'src', 'SKILL.md'),
-        '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n' + heading + ' Skill\n',
-      );
-      await build(config);
-      const md = await readFile(output, 'utf8');
-      expect(md).toContain(expected + ' Notice');
-      expect(md).toContain(expected + '# Detail');
-    }
+    config.plugins = [prefixPlugin({ content: [{ file: 'notice.md' }] })];
     await writeFile(
       path.join(root, 'src', 'SKILL.md'),
-      '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\nNo heading\n',
+      '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n### Skill\n\nBody\n',
     );
     await build(config);
-    expect(await readFile(output, 'utf8')).toContain('## Notice');
-    await writeFile(
-      path.join(root, 'src', 'SKILL.md'),
-      '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n###### Skill\n',
+    expect(await readFile(output, 'utf8')).toContain(
+      '### Skill\n\n## Notice\n\n### Detail\n\nBody',
     );
+    config.plugins = [prefixPlugin({ content: [{ file: 'notice.md', headingShift: 1 }] })];
+    await build(config);
+    expect(await readFile(output, 'utf8')).toContain(
+      '### Skill\n\n### Notice\n\n#### Detail\n\nBody',
+    );
+    config.plugins = [prefixPlugin({ content: [{ file: 'notice.md', headingShift: 5 }] })];
     await expect(build(config)).rejects.toThrow('exceeds valid levels');
   });
   it('builds a custom source entry without distributing it', async () => {
@@ -165,7 +155,6 @@ describe('build', () => {
   });
   it('resolves Markdown links and images against the base URL for each file', async () => {
     const { root, config, output } = await fixture();
-    config.commonNotice = undefined;
     config.injections = undefined;
     config.baseUrl = 'https://example.test/skills/{{name}}';
     await writeFile(
@@ -204,8 +193,7 @@ describe('build', () => {
     await build(config, { checkDeterminism: true });
   });
   it('inserts notices after the first heading, or after frontmatter without a heading', async () => {
-    const { root, config, output } = await fixture();
-    config.commonNotice = ['Notice one', 'Notice two'];
+    const { root, config, output } = await fixture(['Notice one', 'Notice two']);
     await writeFile(
       path.join(root, 'src', 'SKILL.md'),
       '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\nIntro\n\n## Title\n\nBody\n',
@@ -323,18 +311,19 @@ describe('build', () => {
         variables: { name: 'bad' },
       }),
     ).toThrow('Reserved');
-    const { config, root, output } = await fixture();
+    const { config, root, output } = await fixture([]);
     await writeFile(
       path.join(root, 'src', 'SKILL.md'),
-      '---\nname: demo\nmetadata:\n  version: 1.0.0\n  loom:\n    commonNotice: false\n---\n\n<!-- author comment -->\n\n# Body\n',
+      '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n<!-- author comment -->\n\n# Body\n',
     );
     await build(config);
     const md = await readFile(output, 'utf8');
     expect(md).toContain('<!-- author comment -->');
     expect(md).not.toContain('Notice demo');
     expect(md.indexOf('Top 1')).toBeLessThan(md.indexOf('Top 2'));
-    expect(md.indexOf('Top 2')).toBeLessThan(md.indexOf('<!-- author comment -->'));
-    expect(md.indexOf('# Body')).toBeLessThan(md.indexOf('Bottom'));
+    expect(md.indexOf('<!-- author comment -->')).toBeLessThan(md.indexOf('# Body'));
+    expect(md.indexOf('# Body')).toBeLessThan(md.indexOf('Top 1'));
+    expect(md.indexOf('Top 2')).toBeLessThan(md.indexOf('Bottom'));
   });
   it('detects nondeterministic plugins and warns on unchanged versions', async () => {
     const { config, root } = await fixture();

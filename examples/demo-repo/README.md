@@ -29,6 +29,8 @@ demo-repo/
 
 ```ts
 import { defineConfig } from '@u1in/loom-core';
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
+import { suffixPlugin } from '@u1in/loom-plugin-suffix';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 import type { LoomPlugin } from '@u1in/loom-core';
 
@@ -53,13 +55,16 @@ export default defineConfig({
     { name: 'pr-review', source: 'src/skills/pr-review' },
     { name: 'release-notes', source: 'src/skills/release-notes' },
   ],
-  commonNotice: { file: 'src/partials/notice.md' },
   variables: { PROJECT_NAME: 'Loom Demo' },
   injections: {
-    text: [{ id: 'footer', position: 'bottom', content: 'Built for {{PROJECT_NAME}}.' }],
     metadata: [{ path: 'category', value: 'demo' }],
   },
-  plugins: [gitCheck, installDoc()],
+  plugins: [
+    prefixPlugin({ skills: ['pr-review'], content: [{ file: 'src/partials/notice.md' }] }),
+    suffixPlugin({ content: ['Built for {{PROJECT_NAME}}.'] }),
+    gitCheck,
+    installDoc(),
+  ],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'Loom Demo' }],
 });
 ```
@@ -68,9 +73,9 @@ export default defineConfig({
 |---|---|
 | 版本注入 | 产物 `metadata.version` 与源码一致（`1.0.0` / `0.1.0`） |
 | 公共说明 | `pr-review` 标题后是 `This skill belongs to Loom Demo.` |
-| 跳过公共说明 | `release-notes` 的 frontmatter 带 `metadata.loom.commonNotice: false`，产物没有这段 |
+| 公共说明范围 | `prefixPlugin()` 的 `skills` 指定启用公共说明的 Skill，`release-notes` 不在范围内 |
 | 变量插值 | 公共说明、正文里的 `{{PROJECT_NAME}}` 都变成 `Loom Demo` |
-| 文本注入 | 末尾出现 `Built for Loom Demo.`（`bottom` 位置） |
+| 文本注入 | `suffixPlugin()` 向末尾插入 `Built for Loom Demo.` |
 | metadata 注入 | 两个 Skill 都有 `metadata.loom.injections.category: demo` |
 | 字符串替换 | `release-notes` 正文的 `EXAMPLE_PROJECT` 被替换 |
 | 自定义插件 | `gitCheck` 注册 AST 变换，在末尾追加 `## 使用前检查` |
@@ -114,7 +119,7 @@ Built for Loom Demo.
 请确认已安装 Git 2.30 或更新版本。
 ```
 
-顺序固定为：作者标题 → 公共说明 → 作者正文 → `bottom` 注入 → 插件追加内容。`release-notes` 只是少了第一段。
+上述配置依次输出作者标题、公共说明、作者正文、尾部文本和 `gitCheck` 追加的内容。
 
 ## 确定性
 

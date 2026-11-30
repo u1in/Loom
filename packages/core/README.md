@@ -15,7 +15,6 @@ pnpm add -D @u1in/loom-core
 import { defineConfig } from '@u1in/loom-core';
 
 export default defineConfig({
-  commonNotice: { file: 'partials/notice.md' },
   variables: { PROJECT_NAME: 'MyProject' },
 });
 ```
@@ -70,10 +69,8 @@ loom --help
 | `skillsPath` | | 匹配 Skill 入口文件的 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
 | `output` | | 输出目录，默认 `.`，产物位于 `skills/` |
-| `commonNotice` | | 字符串、文件或其有序数组，文件可配置 `headingShift` |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
-| `injections.text` | | `{ id, position, skills?, content }[]`，`id` 唯一 |
 | `injections.metadata` | | `{ skills?, path, value }[]`，`value` 必须可 JSON 序列化 |
 | `plugins` | | `LoomPlugin` 实例数组 |
 | `replacements` | | `{ search, replace, flags?, skills?, files? }[]` |
@@ -86,7 +83,7 @@ loom --help
 
 `replacements.flags` 可设置为 `g`、`i`、`gi` 或 `ig`；设置后 `search` 按正则表达式解释。未设置时按普通字符串替换。
 
-`injections.text` 的 `content` 可为字符串或 `{ file }`，支持 `top` / `bottom` 位置以及可选的 `skills` 范围；文本参与变量插值和替换。构建始终从源码生成，不为注入内容添加 HTML 注释。`injections.metadata` 将 JSON 值按点号路径写入 `metadata.loom.injections`，不进行插值或替换。
+`injections.metadata` 将 JSON 值按点号路径写入 `metadata.loom.injections`，值原样写入。
 
 ## 安装文档
 
@@ -117,21 +114,19 @@ export default defineConfig({
 ```text
 loadConfig（加载配置、发现入口并验证 Skill 列表）
   → validatePlugins
-  → 注册内置 injections 和默认安装文档插件 → 逐个 await plugin.apply(api)
+  → 注册内置插件与配置中显式声明的插件 → 逐个 await plugin.apply(api)
   → onBuildStart
   → for each skill:
       读取入口文件（\r\n / \r 规范化为 \n）→ 解析 AST + frontmatter
       校验 name 与 metadata.version
       onSkillStart
-      injectCommonNotice（metadata.loom.commonNotice === false 时跳过）
       [transforms，before-replace，按注册顺序]
       原位展开 import 指令，收集按需引用
       applyReplacements（含变量插值）
       [transforms，after-replace]
       [metadata transforms] → 每次执行后校验保留字段
       YAML 回写（lineWidth: 0，sortMapEntries: false）→ 序列化 Markdown
-      复制资源文件（应用 exclude，文本执行替换，二进制直接复制，保留权限位）
-      写入本次按需引入的 Markdown 资源
+      复制资源文件及按需引用（文本执行替换，二进制直接复制，保留权限位）
       onEmitFiles（默认安装文档插件在此发射 INSTALL.md）
       Markdown 链接补全与相对链接校验
       --check 比较哈希 / 否则写入 .<name>.tmp 后整体替换
@@ -141,8 +136,7 @@ loadConfig（加载配置、发现入口并验证 Skill 列表）
 
 几个容易踩的细节：
 
-- **内置 `injections` 先注册**，因此 `text(top)` 的插入位置在公共说明之后；第三方插件若也注册 `before-replace` 变换，内容排在配置注入之后。
-- **`commonNotice` 插在正文首个标题之后**，`text(top)` 随后按声明顺序插入。无标题时从 frontmatter 后开始插入。没有公共说明时，`text(top)` 位于 frontmatter 后。不产生任何 HTML 注释标记。
+- **`prefixPlugin()` 把内容插在正文首个标题之后**。无标题时紧跟 frontmatter。`suffixPlugin()` 把内容插到正文末尾。
 - **替换只作用于 `text` / `inlineCode` / `code` 节点**与文本资源，不碰 `html` 节点；`files` 用 picomatch 匹配 Skill 内的相对路径（含点文件），文本资源的匹配路径是它在 Skill 目录下的相对路径。
 - **`replace` 的值也会做变量插值**，但不会被后续规则再次替换。
 - **未定义的 `{{VAR}}` 原样保留并告警**，不阻断构建。
@@ -153,11 +147,11 @@ loadConfig（加载配置、发现入口并验证 Skill 列表）
 
 内置变量：`version`（当前 Skill 版本）、`name` 与 `skill`（Skill 名，二者等价）。自定义变量来自 `variables`。
 
-语法为 `{{变量名}}`，区分大小写，变量名需匹配 `^[A-Za-z_][A-Za-z0-9_]*$`。插值发生在公共说明、`injections.text`、正文文本节点、`replace` 的替换值，以及文本资源中。
+语法为 `{{变量名}}`，区分大小写，变量名需匹配 `^[A-Za-z_][A-Za-z0-9_]*$`。插值发生在公共说明、头尾注入、正文文本节点、`replace` 的替换值，以及文本资源中。
 
 ## 保留字段
 
-插件执行完 metadata transform 后，Loom 会序列化比较 `name`、`metadata.version`、`metadata.loom.commonNotice`，任一被修改即构建失败。`injections.metadata[].path` 同样禁止以这三个字段开头，也禁止 `__proto__` / `constructor` / `prototype` 段。
+插件执行完 metadata transform 后，Loom 会校验 `name` 和 `metadata.version`。`injections.metadata[].path` 禁用 `name`、`version`、`__proto__`、`constructor` 和 `prototype` 路径段。
 
 ## 程序化 API
 
@@ -217,7 +211,7 @@ const plugin: LoomPlugin = {
 
 `@u1in/loom-core` 和 `@u1in/loom-core/plugin` 导出 `LoomPlugin`、`PluginAPI`、`Transform`、`MetadataTransform`、`BuildContext`、`TransformContext`、`SkillContext`、`EmitContext` 与 `BuildEnv`。钩子可异步执行，按注册顺序串行调用。
 
-独立插件应以 core 的兼容版本范围声明 `peerDependencies`；在本 workspace 开发时，同时用 `workspace:*` 声明 core 的开发依赖。插件应说明环境依赖及其对确定性的影响。可通过核心的 `build()` 在临时项目里测试插件，参见 [自定义插件示例](../../examples/demo-repo/README.md)。
+独立插件可以只声明它所需的结构化插件接口。若直接导入 Core，则用兼容版本范围声明 `peerDependencies`，并在 workspace 中声明 Core 开发依赖。可通过核心的 `build()` 在临时项目里测试插件。 [自定义插件示例](../../examples/demo-repo/README.md)
 
 ## 错误与告警
 
@@ -261,20 +255,33 @@ const plugin: LoomPlugin = {
 
 `when` 是给 agent 的阅读条件。同一个 Skill 多次引用同一文件时只打包一份。按需文件的相对链接按 `SKILL.md` 所在目录编写，Loom 会随文件位置调整链接。生成的本地链接在配置 `baseUrl` 时也保持相对。代码块中的指令示例保留原样。导入文件可以包含普通 Markdown 和相对链接，当前版本只从入口展开 import 指令。
 
-### 批量织入公共说明
+### 固定头尾注入
 
-`commonNotice` 支持有序数组，例如：
+可以按需安装两个独立插件：
 
-```ts
-commonNotice: [
-  { file: 'common/environment.md', headingShift: 1 },
-  { file: 'common/shell.md', headingShift: 1 },
-  '适用于 {{name}}。',
-],
-variables: { BASE: 'https://docs.test' },
+```bash
+pnpm add -D @u1in/loom-plugin-prefix @u1in/loom-plugin-suffix
 ```
 
-默认以 Skill 正文的第一个标题为基准，将每段公共说明中最浅的标题调整为其下一级，其余标题保持相对层级。Skill 或公共说明没有标题时保持原样。`headingShift` 可显式指定 0 到 5 的整数，覆盖自动调整。调整后超出一级至六级时构建失败。相对路径以配置文件目录为准。正文、链接、图片及引用链接的目标支持 `{{BASE}}` 等变量插值。设置 `metadata.loom.commonNotice: false` 时跳过全部公共说明。
+```ts
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
+import { suffixPlugin } from '@u1in/loom-plugin-suffix';
+
+plugins: [
+  prefixPlugin({
+    skills: ['pr-review'],
+    content: [{ file: 'partials/preflight.md' }, '请先确认当前仓库。'],
+  }),
+  suffixPlugin({
+    skills: ['pr-review'],
+    content: ['完成后汇报结果。', { file: 'partials/footer.md' }],
+  }),
+],
+```
+
+`content` 按数组顺序插入，可混用字符串和 `{ file }`。文件路径相对配置目录，内容参与插值和替换。`skills` 指定整组内容的适用范围，省略时作用于本次构建的所有 Skill。
+
+`prefixPlugin()` 默认保留内容的标题级别。文件项可用 `headingShift` 显式指定 0 到 5 的偏移量，例如 `{ file: 'partials/preflight.md', headingShift: 1 }` 把文件里的一级标题调整为二级。偏移后超出六级会导致构建失败。
 
 ### 自定义源码入口
 

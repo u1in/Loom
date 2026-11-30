@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { build, hashFiles } from '../src/pipeline';
+import { prefixPlugin } from '../../plugin-prefix/src';
+import { suffixPlugin } from '../../plugin-suffix/src';
 import type { LoadedConfig } from '../src/types';
 
 const roots: string[] = [];
@@ -128,5 +130,32 @@ describe('Markdown imports', () => {
     expect(actual).toMatch(
       /- First step\.\n\n +需要时，阅读 \[guide\]\(references\/loom\/guide\.md\)。\n\n- Next step\./,
     );
+  });
+});
+
+describe('fixed placement plugins', () => {
+  it('places plugin content in registration order and scopes it to the configured skills', async () => {
+    const { config, output, write, writeSkill } = await fixture('# Demo\n\nSkill body.\n');
+    config.skills.push({ name: 'other', source: 'src/other' });
+    await writeSkill('other', '# Other\n\nOther body.\n');
+    await write('shared/prefix.md', 'File prefix.\n');
+    await write('shared/suffix.md', 'File suffix.\n');
+    config.plugins = [
+      prefixPlugin({ content: ['Global prefix.'] }),
+      prefixPlugin({
+        skills: ['demo'],
+        content: [{ file: 'shared/prefix.md' }, 'Plugin top.'],
+      }),
+      suffixPlugin({ skills: ['demo'], content: ['Plugin bottom.', { file: 'shared/suffix.md' }] }),
+    ];
+    await build(config);
+    const actual = await readFile(path.join(output, 'SKILL.md'), 'utf8');
+    expect(actual).toContain(
+      '# Demo\n\nGlobal prefix.\n\nFile prefix.\n\nPlugin top.\n\nSkill body.\n\nPlugin bottom.\n\nFile suffix.\n',
+    );
+    const other = await readFile(path.join(output, '../other/SKILL.md'), 'utf8');
+    expect(other).toContain('# Other\n\nGlobal prefix.\n\nOther body.\n');
+    expect(other).not.toContain('Plugin');
+    expect(other).not.toContain('File');
   });
 });

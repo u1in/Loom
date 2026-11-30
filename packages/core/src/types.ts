@@ -3,20 +3,16 @@ import type { InstallDocOptions } from '@u1in/loom-plugin-install-doc';
 import type { Diagnostic as LoomDiagnostic, LintConfig } from '@u1in/loom-lint';
 export type { InstallDocOptions } from '@u1in/loom-plugin-install-doc';
 export type { LoomDiagnostic, LintConfig };
-export type Content = string | { file: string };
-export type CommonNoticeItem = string | { file: string; headingShift?: number };
 export interface LoomConfig {
   skills?: { name: string; source: string; entry?: string }[];
   skillsPath?: string;
   exclude?: string[];
   output?: string;
   baseUrl?: string;
-  commonNotice?: CommonNoticeItem | CommonNoticeItem[];
   variables?: Record<string, string>;
   installDoc?: boolean | InstallDocOptions;
   lint?: false | LintConfig;
   injections?: {
-    text?: { id: string; position: 'top' | 'bottom'; skills?: string[]; content: Content }[];
     metadata?: { skills?: string[]; path: string; value: unknown }[];
   };
   plugins?: LoomPlugin[];

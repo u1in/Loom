@@ -1,0 +1,39 @@
+{
+  "name": "@u1in/loom-plugin-suffix",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Loom plugin for appending shared Markdown to a Skill.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/mdast": "^4.0.4",
+    "remark-frontmatter": "^5.0.0",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/u1in/Loom.git",
+    "directory": "packages/plugin-suffix"
+  },
+  "bugs": {
+    "url": "https://github.com/u1in/Loom/issues"
+  },
+  "homepage": "https://github.com/u1in/Loom/tree/main/packages/plugin-suffix"
+}

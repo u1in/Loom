@@ -22,7 +22,6 @@ import { isLoomChecksPlugin, LOOM_CHECKS_PLUGIN_NAME, loomChecks } from '@u1in/l
 import type {
   ArtifactContext,
   BuildContext,
-  Content,
   EmitContext,
   LoadedConfig,
   LoomDiagnostic,
@@ -50,18 +49,12 @@ const safePath = (p: string) => {
   if (normalized === '.') throw new Error('Invalid relative path: ' + p);
   return normalized;
 };
-const readContent = async (content: Content, root: string) =>
-  normalize(
-    typeof content === 'string'
-      ? content
-      : await readFile(path.resolve(root, content.file), 'utf8'),
-  );
 const applies = (skills: string[] | undefined, name: string) => !skills || skills.includes(name);
 const globMatch = (file: string, patterns?: string[]) =>
   !patterns || picomatch(patterns, { dot: true })(file);
 const reserved = (fm: Record<string, unknown>) => {
   const metadata = obj(fm.metadata);
-  return JSON.stringify([fm.name, metadata.version, obj(metadata.loom).commonNotice]);
+  return JSON.stringify([fm.name, metadata.version]);
 };
 const setNested = (o: Record<string, unknown>, key: string, value: unknown) => {
   const parts = key.split('.');
@@ -194,40 +187,23 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       },
     };
   };
-  const topPositions = new WeakMap<TransformContext, number>();
-  const builtin: LoomPlugin = {
-    name: 'loom:injections',
-    apply: async (api) => {
-      for (const item of config.injections?.text ?? []) {
-        const content = await readContent(item.content, config.rootDir);
-        api.addTransform((tree, c) => {
-          if (!applies(item.skills, c.skillName)) return tree;
-          const nodes = processor.parse(content).children;
-          if (item.position === 'bottom') tree.children.push(...nodes);
-          else {
-            const index = topPositions.get(c) ?? 1;
-            tree.children.splice(index, 0, ...nodes);
-            topPositions.set(c, index + nodes.length);
-          }
-          return tree;
-        });
-      }
-      for (const item of config.injections?.metadata ?? [])
-        api.addMetadataTransform((fm, c) => {
-          if (applies(item.skills, c.skillName)) {
-            const m = obj(fm.metadata);
-            const loom = obj(m.loom);
-            const injections = obj(loom.injections);
-            setNested(injections, item.path, item.value);
-            loom.injections = injections;
-            m.loom = loom;
-            fm.metadata = m;
-          }
-          return fm;
-        });
-    },
-  };
-  const builtinPlugins = [builtin];
+  for (const item of config.injections?.metadata ?? [])
+    metadataTransforms.push({
+      name: 'loom:injections',
+      fn: (fm, c) => {
+        if (applies(item.skills, c.skillName)) {
+          const m = obj(fm.metadata);
+          const loom = obj(m.loom);
+          const injections = obj(loom.injections);
+          setNested(injections, item.path, item.value);
+          loom.injections = injections;
+          m.loom = loom;
+          fm.metadata = m;
+        }
+        return fm;
+      },
+    });
+  const builtinPlugins: LoomPlugin[] = [];
   const installOptions = config.installDoc ?? true;
   if (
     installOptions !== false &&
@@ -327,37 +303,6 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       readSource,
     };
     await runHooks(skillStart, skillCtx, 'onSkillStart');
-    let topPosition = 1;
-    if (config.commonNotice && obj(obj(fm.metadata).loom).commonNotice !== false) {
-      const notices = Array.isArray(config.commonNotice)
-        ? config.commonNotice
-        : [config.commonNotice];
-      const firstHeadingIndex = tree.children.findIndex((node) => node.type === 'heading');
-      const firstHeading = tree.children[firstHeadingIndex];
-      if (notices.length && firstHeadingIndex !== -1) topPosition = firstHeadingIndex + 1;
-      for (const item of notices) {
-        const noticeTree = processor.parse(await readContent(item, config.rootDir));
-        const headings: number[] = [];
-        visit(noticeTree, 'heading', (node) => {
-          headings.push(node.depth);
-        });
-        const automaticShift =
-          firstHeading?.type === 'heading' && headings.length
-            ? firstHeading.depth + 1 - Math.min(...headings)
-            : 0;
-        const shift =
-          typeof item === 'string' ? automaticShift : (item.headingShift ?? automaticShift);
-        visit(noticeTree, 'heading', (node) => {
-          const depth = node.depth + shift;
-          if (depth < 1 || depth > 6)
-            throw new Error(skill.name + ': common notice heading exceeds valid levels 1–6');
-          node.depth = depth as typeof node.depth;
-        });
-        tree.children.splice(topPosition, 0, ...noticeTree.children);
-        topPosition += noticeTree.children.length;
-      }
-    }
-    topPositions.set(tctx, topPosition);
     const transform = async (entries: Entry<Transform>[], phase: string) => {
       for (const entry of entries)
         try {

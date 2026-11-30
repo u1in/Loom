@@ -4,7 +4,6 @@ description: Prepare concise release notes.
 metadata:
   version: 0.1.0
   loom:
-    commonNotice: false
     injections:
       category: demo
 ---

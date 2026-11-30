@@ -26,7 +26,7 @@ Skill 的源码散落在多个目录，每个都要有版本号、免责说明�
 |---|---|
 | 线性纯函数管线 | 变换顺序写死在管线里，不存在洋葱模型的“环绕”语义，也没有事件总线 |
 | TypeScript 配置 | `defineConfig` 提供类型推断，zod 做运行时校验，拼错字段会直接报错 |
-| 插件一等公民 | 内置 `injections` 与第三方插件走同一套 `PluginAPI` |
+| 独立插件 | 官方插件和第三方插件使用同一套 `PluginAPI` |
 | 确定性构建 | 相同源码 + 相同配置 + 相同版本，两次构建产物逐字节一致 |
 | 安全写出 | 先写临时目录，替换前备份旧产物；替换失败时尝试恢复 |
 | 产物自检 | 校验 frontmatter、版本、Markdown 相对链接，断链即构建失败 |
@@ -68,17 +68,27 @@ Inspect the changes in {{PROJECT_NAME}} and report actionable findings.
 
 ### 2. 写配置
 
+这个示例使用两个固定位置插件：
+
+```bash
+pnpm add -D @u1in/loom-core @u1in/loom-plugin-prefix @u1in/loom-plugin-suffix
+```
+
 ```ts
 // loom.config.ts
 import { defineConfig } from '@u1in/loom-core';
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
+import { suffixPlugin } from '@u1in/loom-plugin-suffix';
 
 export default defineConfig({
-  commonNotice: { file: 'partials/notice.md' },
   variables: { PROJECT_NAME: 'MyProject' },
   injections: {
-    text: [{ id: 'footer', position: 'bottom', content: 'Built for {{PROJECT_NAME}}.' }],
     metadata: [{ path: 'category', value: 'review' }],
   },
+  plugins: [
+    prefixPlugin({ content: [{ file: 'partials/notice.md' }] }),
+    suffixPlugin({ content: ['Built for {{PROJECT_NAME}}.'] }),
+  ],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'MyProject' }],
 });
 ```
@@ -129,10 +139,8 @@ skills/pr-review/
 | `skillsPath` | | 匹配 Skill 入口文件的 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
 | `output` | | 输出目录，默认 `.`，产物位于 `skills/` |
-| `commonNotice` | | 字符串、文件或其有序数组，文件可配置 `headingShift` |
 | `variables` | | 自定义插值变量，不可与 `name` / `skill` / `version` 重名 |
 | `installDoc` | | 默认 `true`，自动注册官方安装文档插件；`false` 关闭自动注册，也可传配置对象 |
-| `injections.text` | | 文本注入，`position` 为 `top` 或 `bottom`，参与插值与替换 |
 | `injections.metadata` | | 写入 `metadata.loom.injections.<path>`，支持点号路径 |
 | `plugins` | | `LoomPlugin` 实例数组 |
 | `replacements` | | 字符串或正则替换，可用 `skills` / `files` 限定范围 |
@@ -161,7 +169,7 @@ const hello: LoomPlugin = {
 };
 ```
 
-`addTransform` 默认注册在 `before-replace` 阶段（内容参与插值与替换）；显式传 `after-replace` 则跳过替换。插件不得修改 `name`、`metadata.version`、`metadata.loom.commonNotice`，命中即构建失败。
+`addTransform` 默认注册在 `before-replace` 阶段，内容参与插值与替换。显式传 `after-replace` 时跳过替换。插件修改保留字段 `name` 或 `metadata.version` 会使构建失败。
 
 ## 确定性
 
@@ -195,7 +203,10 @@ npx skills add https://github.com/OWNER/REPO/tree/skills-release/skills/pr-revie
 .
 ├── packages/
 │   ├── core/                 # 配置、构建管线、PluginAPI 和 CLI
-│   └── plugin-install-doc/   # 官方安装文档插件
+│   ├── lint/                 # Skill 产物检查
+│   ├── plugin-install-doc/   # 安装文档插件
+│   ├── plugin-prefix/        # 头部注入插件
+│   └── plugin-suffix/        # 尾部注入插件
 ├── examples/demo-repo/       # 端到端示例，也是样例验收基准
 └── .changeset/               # 多包版本与 changelog 管理
 ```
@@ -231,8 +242,8 @@ pnpm release            # 按依赖顺序发布官方插件和 Core
 发布前确认 npm 账号权限、GitHub 仓库和 MIT 许可证配置：
 
 1. 在 Node.js 20 或更高版本下运行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm check` 和 `pnpm test`。
-2. 分别打包 `@u1in/loom-plugin-install-doc` 与 `@u1in/loom-core`，在干净目录验证两个包和示例构建。
-3. 先发布 `@u1in/loom-plugin-install-doc`，再发布 `@u1in/loom-core`，最后验证从 npm 安装。
+2. 分别打包 workspace 的发布包，在干净目录验证安装和示例构建。
+3. 按依赖顺序发布，再验证从 npm 安装。
 4. 将示例产物发布到 GitHub 的 `skills-release` 分支，用 `npx skills add`、`check` 和 `update` 验证兼容性。
 
 `--check-determinism` 只比较同一机器上连续两次构建；读取环境的插件可能在其他环境生成不同产物。
@@ -245,20 +256,11 @@ pnpm release            # 按依赖顺序发布官方插件和 Core
 
 `loom build` 和 `loom build --check` 都会检查最终 Markdown。占位符残留（`LOOM101`）和失效的本地链接或标题锚点（`LOOM104`）会阻断构建。声明预算后，超出上限会报告 `LOOM102`。未被其他 Markdown 链接或点名的 reference 会报告 `LOOM103`。两条建议默认只报告。
 
-### 批量织入公共说明
+### 原位引入与固定头尾注入
 
-`commonNotice` 支持有序数组，例如：
+在 `SKILL.md` 中写 `<!-- <import src="./partials/preflight.md" /> -->`，Loom 会把共享 Markdown 展开到当前位置。加上 `when="遇到环境问题时"` 后，构建会把文件打包到当前 Skill 的 `references/loom/`，并生成一条供 agent 按需读取的相对链接。固定头尾注入可以通过 `prefixPlugin()` 和 `suffixPlugin()` 配置。 [详细写法](packages/core/README.md#在正文中引入共享-markdown)
 
-```ts
-commonNotice: [
-  { file: 'common/environment.md', headingShift: 1 },
-  { file: 'common/shell.md', headingShift: 1 },
-  '适用于 {{name}}。',
-],
-variables: { BASE: 'https://docs.test' },
-```
-
-默认以 Skill 正文的第一个标题为基准，将每段公共说明中最浅的标题调整为其下一级，其余标题保持相对层级。Skill 或公共说明没有标题时保持原样。`headingShift` 可显式指定 0 到 5 的整数，覆盖自动调整。调整后超出一级至六级时构建失败。相对路径以配置文件目录为准。正文、链接、图片及引用链接的目标支持 `{{BASE}}` 等变量插值。设置 `metadata.loom.commonNotice: false` 时跳过全部公共说明。
+两个插件都用 `content` 按顺序引入文本和 Markdown 文件。用 `skills` 指定适用范围，头尾内容参与变量插值和替换。 [插件配置](packages/core/README.md#固定头尾注入)
 
 ### 源码目录和入口
 
@@ -279,15 +281,16 @@ my-skills/
         └── references/checklist.md
 ```
 
-在 `pnpm-workspace.yaml` 中注册 `packages/*`，在工作区根目录执行 `pnpm add -Dw @u1in/loom-core`。然后配置入口 glob 和资源排除规则：
+在 `pnpm-workspace.yaml` 中注册 `packages/*`，在工作区根目录执行 `pnpm add -Dw @u1in/loom-core @u1in/loom-plugin-prefix`。然后配置入口 glob 和资源排除规则：
 
 ```ts
 import { defineConfig } from '@u1in/loom-core';
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
 
 export default defineConfig({
   skillsPath: 'packages/*/SKILL.source.md',
   exclude: ['package.json', '**/node_modules/**'],
-  commonNotice: { file: 'partials/notice.md' },
+  plugins: [prefixPlugin({ content: [{ file: 'partials/notice.md' }] })],
 });
 ```
 

@@ -177,4 +177,15 @@ describe('configuration', () => {
       }),
     ).toThrow('unique');
   });
+  it('rejects fixed placement settings outside plugins', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
+    roots.push(root);
+    await writeFile(
+      path.join(root, 'loom.config.mjs'),
+      "export default { commonNotice: 'Notice', injections: { text: [] } };",
+    );
+    await expect(loadConfig(root)).rejects.toThrow(
+      /Unrecognized key.*text[\s\S]*Unrecognized key.*commonNotice/,
+    );
+  });
 });

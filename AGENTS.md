@@ -9,3 +9,7 @@
 ## 本地约定
 
 - 如果项目根目录存在 `AGENTS.local.md`，请同时读取并遵守其中的个人本地约定。
+
+## 插件
+
+- 每个插件都在 `packages/` 下作为独立 workspace 包维护。Core 提供公共插件 API。

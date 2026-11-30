@@ -10,13 +10,6 @@ import { installDocOptionsSchema } from '@u1in/loom-plugin-install-doc';
 import { lintConfigSchema } from '@u1in/loom-lint';
 const skillName = z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 const skillFrontmatter = z.object({ name: skillName });
-const content = z.union([z.string(), z.object({ file: z.string() }).strict()]);
-const noticeItem = z.union([
-  z.string(),
-  z
-    .object({ file: z.string().min(1), headingShift: z.number().int().min(0).max(5).optional() })
-    .strict(),
-]);
 const scope = z.array(z.string()).optional();
 const schema = z
   .object({
@@ -47,24 +40,11 @@ const schema = z
         return ['http:', 'https:'].includes(url.protocol) && !url.search && !url.hash;
       }, 'baseUrl must be an HTTP(S) URL without query or fragment')
       .optional(),
-    commonNotice: z.union([noticeItem, z.array(noticeItem)]).optional(),
     variables: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string()).optional(),
     installDoc: z.union([z.boolean(), installDocOptionsSchema]).optional(),
     lint: z.union([z.literal(false), lintConfigSchema]).optional(),
     injections: z
       .object({
-        text: z
-          .array(
-            z
-              .object({
-                id: z.string().regex(/^[a-z][a-z0-9-]*$/),
-                position: z.enum(['top', 'bottom']),
-                skills: scope,
-                content,
-              })
-              .strict(),
-          )
-          .optional(),
         metadata: z
           .array(
             z
@@ -108,16 +88,9 @@ const schema = z
     for (const k of Object.keys(c.variables ?? {}))
       if (['name', 'skill', 'version'].includes(k))
         ctx.addIssue({ code: 'custom', path: ['variables', k], message: 'Reserved variable' });
-    const ids = (c.injections?.text ?? []).map((t) => t.id);
-    if (new Set(ids).size !== ids.length)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['injections', 'text'],
-        message: 'Injection ids must be unique',
-      });
     for (const [i, item] of (c.injections?.metadata ?? []).entries()) {
       if (
-        ['version', 'name', 'commonNotice', '__proto__', 'constructor', 'prototype'].some((k) =>
+        ['version', 'name', '__proto__', 'constructor', 'prototype'].some((k) =>
           item.path.split('.').includes(k),
         )
       )
@@ -138,7 +111,6 @@ const schema = z
     }
     if (!c.skills) return;
     for (const item of [
-      ...(c.injections?.text ?? []),
       ...(c.injections?.metadata ?? []),
       ...(c.replacements ?? []),
       ...(typeof c.installDoc === 'object' ? [c.installDoc] : []),

@@ -53,6 +53,12 @@ importers:
       '@u1in/loom-plugin-install-doc':
         specifier: workspace:*
         version: link:../../packages/plugin-install-doc
+      '@u1in/loom-plugin-prefix':
+        specifier: workspace:*
+        version: link:../../packages/plugin-prefix
+      '@u1in/loom-plugin-suffix':
+        specifier: workspace:*
+        version: link:../../packages/plugin-suffix
 
   packages/core:
     dependencies:
@@ -138,6 +144,39 @@ importers:
       zod:
         specifier: ^3.24.0
         version: 3.24.0
+
+  packages/plugin-prefix:
+    dependencies:
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      remark-frontmatter:
+        specifier: ^5.0.0
+        version: 5.0.0
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
+      unist-util-visit:
+        specifier: ^5.0.0
+        version: 5.2.0
+
+  packages/plugin-suffix:
+    dependencies:
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      remark-frontmatter:
+        specifier: ^5.0.0
+        version: 5.0.0
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
 
 packages:
 
