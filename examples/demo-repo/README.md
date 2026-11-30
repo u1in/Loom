@@ -82,7 +82,7 @@ export default defineConfig({
 | 官方安装文档插件 | 在 `plugins` 中显式注册 `installDoc()`，生成 `INSTALL.md` |
 | 无注释标记 | 产物中不存在 `<!-- loom:... -->`；作者自写注释会保留 |
 
-这个示例用显式 `skills` 列出两个源码目录。pnpm 子包可以用 `skillsPath` 自动发现入口，并用 `exclude` 过滤开发文件。见 [Loom 工作区配置示例](../../README.md#源码目录和入口)。
+这个示例用显式 `skills` 声明源码目录。pnpm 子包可以用 `skillsPath` 自动发现入口，并用 `exclude` 过滤开发文件。 [Core 配置](../../packages/core/README.md#配置)
 
 ## 预期产物
 
