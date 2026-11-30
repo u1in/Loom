@@ -1,6 +1,6 @@
 {
   "name": "@u1in/loom-plugin-prefix",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Loom plugin for placing shared Markdown near the start of a Skill.",
   "exports": {

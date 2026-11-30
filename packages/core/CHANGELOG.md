@@ -1,5 +1,18 @@
 # @u1in/loom-core
 
+## 0.6.0
+
+### Minor Changes
+
+- a8df293: Run static checks on final in-memory Skill artifacts before writing or comparing output. Expose the artifact hook and structured diagnostics to plugins.
+- b026dae: Move fixed prefix and suffix placement into independent plugins with a shared content option.
+- e21aedb: Add Markdown import directives that inline shared fragments or bundle them as references for progressive disclosure.
+
+### Patch Changes
+
+- Updated dependencies [a8df293]
+  - @u1in/loom-lint@0.1.0
+
 ## 0.5.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@u1in/loom-lint",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Static checks for Loom Skill artifacts.",
   "exports": {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- 新增 Skill 产物检查，覆盖占位符、字节预算、未引用资源和失效链接。构建和 `--check` 共用诊断逻辑。
+- 新增 `<import>` 指令，可原位展开共享 Markdown，或将其随 Skill 打包为按需阅读的引用。
+- 将固定头尾注入拆为独立的 `@u1in/loom-plugin-prefix` 和 `@u1in/loom-plugin-suffix`，统一使用 `content` 配置。
+
 ## 0.5.0
 
 - 发布独立的官方安装文档插件 @u1in/loom-plugin-install-doc 0.1.0。Core 自动注册或显式注册均使用该包。
