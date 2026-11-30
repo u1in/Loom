@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- 安装文档支持通过 `installDoc.branch` 配置 Skill 发布分支，默认使用 `skill-release`。
+
 ## 0.6.0
 
 - 新增 Skill 产物检查，覆盖占位符、字节预算、未引用资源和失效链接。构建和 `--check` 共用诊断逻辑。
