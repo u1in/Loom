@@ -1,6 +1,7 @@
 import { defineConfig } from '@u1in/loom-core';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 import type { LoomPlugin } from '@u1in/loom-core';
+import { artifactCheck } from './artifact-check';
 
 const gitCheck: LoomPlugin = {
   name: 'demo-git-check',
@@ -22,6 +23,7 @@ export default defineConfig({
   skills: [
     { name: 'pr-review', source: 'src/skills/pr-review' },
     { name: 'release-notes', source: 'src/skills/release-notes' },
+    { name: 'budget-demo', source: 'src/skills/budget-demo' },
   ],
   commonNotice: { file: 'src/partials/notice.md' },
   variables: { PROJECT_NAME: 'Loom Demo' },
@@ -29,6 +31,6 @@ export default defineConfig({
     text: [{ id: 'footer', position: 'bottom', content: 'Built for {{PROJECT_NAME}}.' }],
     metadata: [{ path: 'category', value: 'demo' }],
   },
-  plugins: [gitCheck, installDoc()],
+  plugins: [gitCheck, installDoc(), artifactCheck],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'Loom Demo' }],
 });

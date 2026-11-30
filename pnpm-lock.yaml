@@ -47,6 +47,9 @@ importers:
       '@u1in/loom-core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@u1in/loom-lint':
+        specifier: workspace:*
+        version: link:../../packages/lint
       '@u1in/loom-plugin-install-doc':
         specifier: workspace:*
         version: link:../../packages/plugin-install-doc
@@ -56,6 +59,9 @@ importers:
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
+      '@u1in/loom-lint':
+        specifier: workspace:^
+        version: link:../lint
       '@u1in/loom-plugin-install-doc':
         specifier: workspace:^
         version: link:../plugin-install-doc
@@ -96,6 +102,36 @@ importers:
       '@types/picomatch':
         specifier: ^4.0.0
         version: 4.0.3
+
+  packages/lint:
+    dependencies:
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      fast-glob:
+        specifier: ^3.3.3
+        version: 3.3.3
+      mdast-util-to-string:
+        specifier: ^4.0.0
+        version: 4.0.0
+      remark-frontmatter:
+        specifier: ^5.0.0
+        version: 5.0.0
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
+      unist-util-visit:
+        specifier: ^5.0.0
+        version: 5.2.0
+      yaml:
+        specifier: ^2.7.0
+        version: 2.9.1
+      zod:
+        specifier: ^3.24.0
+        version: 3.24.0
 
   packages/plugin-install-doc:
     dependencies:

@@ -1,0 +1,35 @@
+[
+  {
+    "code": "LOOM102",
+    "severity": "error",
+    "file": "SKILL.md",
+    "data": {
+      "tier": "entry",
+      "bytes": 158,
+      "limit": 0,
+      "tokens": 40
+    }
+  },
+  {
+    "code": "LOOM102",
+    "severity": "error",
+    "file": "SKILL.md",
+    "data": {
+      "tier": "total",
+      "bytes": 189,
+      "limit": 100,
+      "tokens": 50
+    }
+  },
+  {
+    "code": "LOOM102",
+    "severity": "error",
+    "file": "references/guide.md",
+    "data": {
+      "tier": "reference",
+      "bytes": 11,
+      "limit": 1,
+      "tokens": 4
+    }
+  }
+]

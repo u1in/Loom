@@ -86,7 +86,7 @@ describe('build', () => {
       '# First\n\n## Nested\n\n[link]({{BASE}}/{{name}})\n\n![image]({{BASE}}/image.png)\n\n[ref][target]\n\n[target]: {{BASE}}/reference\n',
     );
     await writeFile(path.join(root, 'second.md'), '# Second\n');
-    config.variables = { ...config.variables, BASE: 'https://example.com' };
+    config.variables = { ...config.variables, BASE: 'https://example.test' };
     config.commonNotice = [
       { file: 'notice.md', headingShift: 1 },
       { file: 'second.md', headingShift: 0 },
@@ -96,9 +96,9 @@ describe('build', () => {
     const md = await readFile(output, 'utf8');
     expect(md).toContain('## First');
     expect(md).toContain('### Nested');
-    expect(md).toContain('[link](https://example.com/demo)');
-    expect(md).toContain('https://example.com/image.png');
-    expect(md).toContain('https://example.com/reference');
+    expect(md).toContain('[link](https://example.test/demo)');
+    expect(md).toContain('https://example.test/image.png');
+    expect(md).toContain('https://example.test/reference');
     expect(md.indexOf('## First')).toBeLessThan(md.indexOf('# Second'));
     expect(md.indexOf('# Second')).toBeLessThan(md.indexOf('Last'));
     expect(md.indexOf('Last')).toBeLessThan(md.indexOf('Top 1'));
@@ -167,10 +167,10 @@ describe('build', () => {
     const { root, config, output } = await fixture();
     config.commonNotice = undefined;
     config.injections = undefined;
-    config.baseUrl = 'https://example.com/skills/{{name}}';
+    config.baseUrl = 'https://example.test/skills/{{name}}';
     await writeFile(
       path.join(root, 'src', 'SKILL.md'),
-      '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n# Demo\n\n[guide](references/guide.md?x=1#part)\n\n![img](assets/image.png)\n\n[anchor](#demo)\n\n[external](https://other.test/a)\n\n[root](/legal)\n\n[cdn](//cdn.example.com/x)\n\n[mail](mailto:user@example.com)\n\n[reference][ref]\n\n[ref]: references/guide.md\n',
+      '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n# Demo\n\n[guide](references/guide.md?x=1#part)\n\n![img](assets/image.png)\n\n[anchor](#demo)\n\n[external](https://other.test/a)\n\n[root](/legal)\n\n[cdn](//cdn.example.test/x)\n\n[mail](mailto:user@example.test)\n\n[reference][ref]\n\n[ref]: references/guide.md\n',
     );
     await mkdir(path.join(root, 'src', 'references'));
     await writeFile(
@@ -186,20 +186,20 @@ describe('build', () => {
     ];
     await build(config);
     const md = await readFile(output, 'utf8');
-    expect(md).toContain('https://example.com/skills/demo/references/guide.md?x=1#part');
-    expect(md).toContain('https://example.com/skills/demo/assets/image.png');
+    expect(md).toContain('https://example.test/skills/demo/references/guide.md?x=1#part');
+    expect(md).toContain('https://example.test/skills/demo/assets/image.png');
     expect(md).toContain('[anchor](#demo)');
     expect(md).toContain('https://other.test/a');
-    expect(md).toContain('[root](https://example.com/legal)');
-    expect(md).toContain('[cdn](//cdn.example.com/x)');
-    expect(md).toContain('[mail](mailto:user@example.com)');
-    expect(md).toContain('[ref]: https://example.com/skills/demo/references/guide.md');
+    expect(md).toContain('[root](https://example.test/legal)');
+    expect(md).toContain('[cdn](//cdn.example.test/x)');
+    expect(md).toContain('[mail](mailto:user@example.test)');
+    expect(md).toContain('[ref]: https://example.test/skills/demo/references/guide.md');
     const guide = await readFile(path.join(root, 'dist/skills/demo/references/guide.md'), 'utf8');
-    expect(guide).toContain('https://example.com/skills/demo/SKILL.md');
-    expect(guide).toContain('https://example.com/skills/demo/assets/image.png');
+    expect(guide).toContain('https://example.test/skills/demo/SKILL.md');
+    expect(guide).toContain('https://example.test/skills/demo/assets/image.png');
     expect(
       await readFile(path.join(root, 'dist/skills/demo/references/generated.md'), 'utf8'),
-    ).toContain('https://example.com/skills/demo/SKILL.md');
+    ).toContain('https://example.test/skills/demo/SKILL.md');
     await build(config, { check: true });
     await build(config, { checkDeterminism: true });
   });

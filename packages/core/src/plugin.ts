@@ -7,6 +7,8 @@ export type {
   BuildContext,
   SkillContext,
   EmitContext,
+  ArtifactContext,
+  LoomDiagnostic,
   BuildEnv,
   InstallDocOptions,
 } from './types';

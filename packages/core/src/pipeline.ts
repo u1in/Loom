@@ -16,11 +16,16 @@ import fg from 'fast-glob';
 import picomatch from 'picomatch';
 import { visit } from 'unist-util-visit';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { version as loomVersion } from '../package.json';
+import { format, hasBlockingDiagnostics, sortDiagnostics } from '@u1in/loom-lint';
+import { isLoomChecksPlugin, LOOM_CHECKS_PLUGIN_NAME, loomChecks } from '@u1in/loom-lint/plugin';
 import type {
+  ArtifactContext,
   BuildContext,
   Content,
   EmitContext,
   LoadedConfig,
+  LoomDiagnostic,
   LoomPlugin,
   MetadataTransform,
   PluginAPI,
@@ -74,6 +79,7 @@ export interface BuildOptions {
   checkDeterminism?: boolean;
   reloadConfig?: () => Promise<LoadedConfig>;
   skipCache?: boolean;
+  onDiagnostics?: (diagnostics: readonly LoomDiagnostic[], skillName?: string) => void;
 }
 export const build = async (config: LoadedConfig, options: BuildOptions = {}): Promise<void> => {
   if (options.checkDeterminism) {
@@ -118,44 +124,75 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       platform: process.platform,
       arch: process.arch,
       cwd: config.rootDir,
-      loomVersion: '0.5.0',
+      loomVersion,
     },
     variables: config.variables ?? {},
     logger,
-    loomVersion: '0.5.0',
+    loomVersion,
   };
   const before: Entry<Transform>[] = [],
     after: Entry<Transform>[] = [],
     metadataTransforms: Entry<MetadataTransform>[] = [];
   const emitHooks: Entry<(c: EmitContext) => void | Promise<void>>[] = [];
+  const artifactHooks: Entry<(c: Omit<ArtifactContext, 'report'>) => void | Promise<void>>[] = [];
   const buildStart: Entry<(c: BuildContext) => void | Promise<void>>[] = [],
     buildEnd: typeof buildStart = [];
   const skillStart: Entry<(c: SkillContext) => void | Promise<void>>[] = [],
     skillEnd: typeof skillStart = [];
-  const apiFor = (name: string): PluginAPI => ({
-    ctx,
-    addTransform: (fn, opts) => {
-      (opts?.phase === 'after-replace' ? after : before).push({ name, fn });
-    },
-    addMetadataTransform: (fn) => {
-      metadataTransforms.push({ name, fn });
-    },
-    onEmitFiles: (fn) => {
-      emitHooks.push({ name, fn });
-    },
-    onBuildStart: (fn) => {
-      buildStart.push({ name, fn });
-    },
-    onBuildEnd: (fn) => {
-      buildEnd.push({ name, fn });
-    },
-    onSkillStart: (fn) => {
-      skillStart.push({ name, fn });
-    },
-    onSkillEnd: (fn) => {
-      skillEnd.push({ name, fn });
-    },
-  });
+  const diagnostics: LoomDiagnostic[] = [];
+  const lintConfig = config.lint || undefined;
+  const flushDiagnostics = (skillName?: string) => {
+    if (!diagnostics.length) return;
+    const sorted = sortDiagnostics(diagnostics.splice(0));
+    const report = (skillName ? skillName + ':\n' : '') + format(sorted);
+    const blocked = hasBlockingDiagnostics(sorted, lintConfig);
+    options.onDiagnostics?.(sorted, skillName);
+    if (blocked) throw new Error(report);
+    logger.warn(report);
+  };
+  const apiFor = (plugin: LoomPlugin): PluginAPI => {
+    const { name } = plugin;
+    const official = isLoomChecksPlugin(plugin);
+    const report: PluginAPI['report'] = ({ mandatory, ...diagnostic }) => {
+      diagnostics.push({ ...diagnostic, ...(official && mandatory && { mandatory }) });
+    };
+    return {
+      ctx,
+      report,
+      addTransform: (fn, opts) => {
+        (opts?.phase === 'after-replace' ? after : before).push({ name, fn });
+      },
+      addMetadataTransform: (fn) => {
+        metadataTransforms.push({ name, fn });
+      },
+      onEmitFiles: (fn) => {
+        emitHooks.push({ name, fn });
+      },
+      onArtifact: (fn) => {
+        artifactHooks.push({
+          name,
+          fn: (artifact) =>
+            fn({
+              ...artifact,
+              files: new Map([...artifact.files].map(([file, data]) => [file, Buffer.from(data)])),
+              report,
+            }),
+        });
+      },
+      onBuildStart: (fn) => {
+        buildStart.push({ name, fn });
+      },
+      onBuildEnd: (fn) => {
+        buildEnd.push({ name, fn });
+      },
+      onSkillStart: (fn) => {
+        skillStart.push({ name, fn });
+      },
+      onSkillEnd: (fn) => {
+        skillEnd.push({ name, fn });
+      },
+    };
+  };
   const topPositions = new WeakMap<TransformContext, number>();
   const builtin: LoomPlugin = {
     name: 'loom:injections',
@@ -196,9 +233,11 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
     !plugins.some((plugin) => plugin.name === INSTALL_DOC_PLUGIN_NAME)
   )
     builtinPlugins.push(installDoc(installOptions === true ? undefined : installOptions));
+  if (config.lint !== false && !plugins.some((plugin) => plugin.name === LOOM_CHECKS_PLUGIN_NAME))
+    builtinPlugins.push(loomChecks(lintConfig));
   for (const plugin of [...builtinPlugins, ...plugins])
     try {
-      await plugin.apply(apiFor(plugin.name));
+      await plugin.apply(apiFor(plugin));
     } catch (e) {
       throw new Error('Plugin ' + plugin.name + ' apply: ' + String(e), { cause: e });
     }
@@ -215,6 +254,7 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       }
   };
   await runHooks(buildStart, ctx, 'onBuildStart');
+  flushDiagnostics();
   const skills = options.skill
     ? config.skills.filter((s) => s.name === options.skill)
     : config.skills;
@@ -362,6 +402,7 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
     const yamlNode = tree.children[0];
     if (yamlNode?.type !== 'yaml') throw new Error('Plugin removed frontmatter');
     yamlNode.value = stringifyYaml(fm, { lineWidth: 0, sortMapEntries: false }).trimEnd();
+    const expectedReserved = reserved(fm);
     const files = new Map<string, { data: Buffer; mode?: number }>();
     files.set('SKILL.md', { data: Buffer.from(String(processor.stringify(tree))) });
     const sourceFiles = (
@@ -399,55 +440,49 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       },
     };
     await runHooks(emitHooks, emitCtx, 'onEmitFiles');
+    if (baseUrl) {
+      const directoryUrl = new URL(baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
+      for (const [file, value] of files) {
+        if (!/\.md$/i.test(file)) continue;
+        const links = processor.parse(value.data.toString('utf8'));
+        const documentUrl = new URL(
+          file.split('/').map(encodeURIComponent).join('/'),
+          directoryUrl,
+        );
+        let changed = false;
+        visit(links, (node) => {
+          if (
+            (node.type === 'link' || node.type === 'image' || node.type === 'definition') &&
+            node.url &&
+            !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(node.url)
+          ) {
+            node.url = new URL(node.url, documentUrl).href;
+            changed = true;
+          }
+        });
+        if (changed) value.data = Buffer.from(String(processor.stringify(links)));
+      }
+    }
     const emittedSkill = files.get('SKILL.md');
     const outputTree = emittedSkill && processor.parse(emittedSkill.data.toString('utf8'));
     const outputYaml = outputTree?.children[0];
     if (outputYaml?.type !== 'yaml') throw new Error(skill.name + ': output has no frontmatter');
     const outputFm = obj(parseYaml(outputYaml.value));
-    if (reserved(outputFm) !== reserved(fm)) {
+    if (reserved(outputFm) !== expectedReserved) {
       throw new Error(skill.name + ': output changed reserved fields');
     }
-    for (const [file, value] of files)
-      if (file.endsWith('.md')) {
-        const links = processor.parse(value.data.toString('utf8'));
-        if (baseUrl) {
-          const directoryUrl = new URL(baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
-          const documentUrl = new URL(
-            file.split('/').map(encodeURIComponent).join('/'),
-            directoryUrl,
-          );
-          let changed = false;
-          visit(links, (node) => {
-            if (
-              (node.type === 'link' || node.type === 'image' || node.type === 'definition') &&
-              node.url &&
-              !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(node.url)
-            ) {
-              node.url = new URL(node.url, documentUrl).href;
-              changed = true;
-            }
-          });
-          if (changed) value.data = Buffer.from(String(processor.stringify(links)));
-        }
-        const pending: string[] = [];
-        visit(links, (n) => {
-          if (
-            (n.type === 'link' || n.type === 'image') &&
-            n.url &&
-            !/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(n.url)
-          ) {
-            const rel = decodeURIComponent(n.url.split(/[?#]/)[0] ?? '');
-            if (rel)
-              pending.push(path.posix.normalize(path.posix.join(path.posix.dirname(file), rel)));
-          }
-        });
-        for (const rel of pending)
-          if (
-            rel.startsWith('../') ||
-            (!files.has(rel) && ![...files.keys()].some((f) => f.startsWith(rel + '/')))
-          )
-            throw new Error(skill.name + ': broken link ' + rel + ' in ' + file);
-      }
+    if (artifactHooks.length) {
+      await runHooks(
+        artifactHooks,
+        {
+          skillName: skill.name,
+          baseUrl,
+          files: new Map([...files].map(([file, { data }]) => [file, data])),
+        },
+        'onArtifact',
+      );
+    }
+    flushDiagnostics(skill.name);
     if (options.check) {
       const existing = await hashFiles(target);
       const expected = Object.fromEntries(
@@ -534,8 +569,10 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       logger.info('✔ ' + skill.name + '@' + version + ' → ' + target);
     }
     await runHooks(skillEnd, skillCtx, 'onSkillEnd');
+    flushDiagnostics(skill.name);
   }
   await runHooks(buildEnd, ctx, 'onBuildEnd');
+  flushDiagnostics();
 };
 const hashFileList = async (dir: string, files: string[]): Promise<Record<string, string>> => {
   const result: Record<string, string> = {};

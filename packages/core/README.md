@@ -249,7 +249,7 @@ commonNotice: [
   { file: 'common/shell.md', headingShift: 1 },
   '适用于 {{name}}。',
 ],
-variables: { BASE: 'https://example.com' },
+variables: { BASE: 'https://docs.test' },
 ```
 
 默认以 Skill 正文的第一个标题为基准，将每段公共说明中最浅的标题调整为其下一级，其余标题保持相对层级。Skill 或公共说明没有标题时保持原样。`headingShift` 可显式指定 0 到 5 的整数，覆盖自动调整。调整后超出一级至六级时构建失败。相对路径以配置文件目录为准。正文、链接、图片及引用链接的目标支持 `{{BASE}}` 等变量插值。设置 `metadata.loom.commonNotice: false` 时跳过全部公共说明。
@@ -269,9 +269,27 @@ skills: [{ name: 'demo', source: 'src/skills/demo', entry: 'SKILL.source.md' }],
 设置 `baseUrl` 后，Skill 产物中 Markdown 文件的相对链接、图片和引用链接会解析为绝对地址：
 
 ```ts
-baseUrl: 'https://example.com/skills/{{name}}/',
+baseUrl: 'https://docs.test/skills/{{name}}/',
 ```
 
 `baseUrl` 是每个 Skill 发布目录的 HTTP(S) 地址，可使用 `{{name}}` 等变量。子目录中的 Markdown 链接相对于该文件解析，查询参数和章节锚点保留。仅含 `#锚点` 的链接、带协议的地址以及以 `//` 开头的地址保持原样。根路径链接按网站根目录解析。未设置时保留原链接并继续检查本地相对链接。
 
 链接转为绝对地址后，访问引用内容需要访问对应网站，包括链接到随 Skill 分发资源的情况。
+
+## 产物检查
+
+官方检查默认注册。检查发生在所有 `onEmitFiles`、`baseUrl` 改写和保留字段校验完成之后，在写盘或 `--check` 比对前执行。
+
+```ts
+lint: {
+  gate: true,
+  failOn: 'error',
+  budget: { entry: 16384, reference: 15360, total: 47104 },
+  checks: { LOOM103: 'off' },
+  allowPlaceholder: ['{{sample}}'],
+},
+```
+
+预算按最终 Markdown 的字节数计算，缺省档位不检查。Skill frontmatter 中的 `metadata.loom.budget` 可按档位覆盖全局预算。默认 `gate: false`，`gate: true` 时达到 `failOn` 的诊断会失败。官方 `LOOM101` 和 `LOOM104` 始终以 error 阻断构建。用 `<!-- loom-lint-ignore LOOM101 -->` 可豁免紧随的一行。
+
+`lint: false` 可取消自动注册，显式注册同名插件 `loom:checks` 可以接管。自定义插件可用 `api.onArtifact(({ files, report }) => { … })` 读取最终文件快照并报告结构化诊断。`api.report()` 也能在其他生命周期中报告诊断。插件报告使用项目的 `gate` 和 `failOn`。调用 `build()` 时可用 `onDiagnostics` 收集排序后的结构化结果。[诊断码与 API](../lint/README.md)

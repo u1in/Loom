@@ -1,6 +1,8 @@
 import type { Root } from 'mdast';
 import type { InstallDocOptions } from '@u1in/loom-plugin-install-doc';
+import type { Diagnostic as LoomDiagnostic, LintConfig } from '@u1in/loom-lint';
 export type { InstallDocOptions } from '@u1in/loom-plugin-install-doc';
+export type { LoomDiagnostic, LintConfig };
 export type Content = string | { file: string };
 export type CommonNoticeItem = string | { file: string; headingShift?: number };
 export interface LoomConfig {
@@ -12,6 +14,7 @@ export interface LoomConfig {
   commonNotice?: CommonNoticeItem | CommonNoticeItem[];
   variables?: Record<string, string>;
   installDoc?: boolean | InstallDocOptions;
+  lint?: false | LintConfig;
   injections?: {
     text?: { id: string; position: 'top' | 'bottom'; skills?: string[]; content: Content }[];
     metadata?: { skills?: string[]; path: string; value: unknown }[];
@@ -76,6 +79,12 @@ export interface EmitContext {
   readSource(path: string): Promise<string>;
   readonly build: BuildContext;
 }
+export interface ArtifactContext {
+  readonly skillName: string;
+  readonly files: ReadonlyMap<string, Buffer>;
+  readonly baseUrl?: string;
+  report(diagnostic: LoomDiagnostic): void;
+}
 export type Transform = (tree: Root, ctx: TransformContext) => Root | Promise<Root>;
 export type MetadataTransform = (
   metadata: Record<string, unknown>,
@@ -86,6 +95,8 @@ export interface PluginAPI {
   addTransform(t: Transform, options?: { phase?: 'before-replace' | 'after-replace' }): void;
   addMetadataTransform(t: MetadataTransform): void;
   onEmitFiles(fn: (ctx: EmitContext) => void | Promise<void>): void;
+  onArtifact(fn: (ctx: ArtifactContext) => void | Promise<void>): void;
+  report(diagnostic: LoomDiagnostic): void;
   onBuildStart(fn: (ctx: BuildContext) => void | Promise<void>): void;
   onSkillStart(fn: (ctx: SkillContext) => void | Promise<void>): void;
   onSkillEnd(fn: (ctx: SkillContext) => void | Promise<void>): void;

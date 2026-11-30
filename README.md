@@ -239,7 +239,11 @@ pnpm release            # 按依赖顺序发布官方插件和 Core
 
 ## 子包文档
 
-[Core 配置与 PluginAPI](packages/core/README.md) · [自定义插件示例](examples/demo-repo/README.md)
+[Core 配置与 PluginAPI](packages/core/README.md) · [产物检查与诊断 API](packages/lint/README.md) · [自定义插件示例](examples/demo-repo/README.md)
+
+### 产物检查
+
+`loom build` 和 `loom build --check` 都会检查最终 Markdown。占位符残留（`LOOM101`）和失效的本地链接或标题锚点（`LOOM104`）会阻断构建。声明预算后，超出上限会报告 `LOOM102`。未被其他 Markdown 链接或点名的 reference 会报告 `LOOM103`。两条建议默认只报告。
 
 ### 批量织入公共说明
 
@@ -251,7 +255,7 @@ commonNotice: [
   { file: 'common/shell.md', headingShift: 1 },
   '适用于 {{name}}。',
 ],
-variables: { BASE: 'https://example.com' },
+variables: { BASE: 'https://docs.test' },
 ```
 
 默认以 Skill 正文的第一个标题为基准，将每段公共说明中最浅的标题调整为其下一级，其余标题保持相对层级。Skill 或公共说明没有标题时保持原样。`headingShift` 可显式指定 0 到 5 的整数，覆盖自动调整。调整后超出一级至六级时构建失败。相对路径以配置文件目录为准。正文、链接、图片及引用链接的目标支持 `{{BASE}}` 等变量插值。设置 `metadata.loom.commonNotice: false` 时跳过全部公共说明。
@@ -304,7 +308,7 @@ skills: [{ name: 'demo', source: 'src/skills/demo', entry: 'SKILL.source.md' }],
 设置 `baseUrl` 后，Skill 产物中 Markdown 文件的相对链接、图片和引用链接会解析为绝对地址：
 
 ```ts
-baseUrl: 'https://example.com/skills/{{name}}/',
+baseUrl: 'https://docs.test/skills/{{name}}/',
 ```
 
 `baseUrl` 是每个 Skill 发布目录的 HTTP(S) 地址，可使用 `{{name}}` 等变量。子目录中的 Markdown 链接相对于该文件解析，查询参数和章节锚点保留。仅含 `#锚点` 的链接、带协议的地址以及以 `//` 开头的地址保持原样。根路径链接按网站根目录解析。未设置时保留原链接并继续检查本地相对链接。

@@ -1,0 +1,56 @@
+[
+  {
+    "code": "LOOM101",
+    "severity": "error",
+    "file": "SKILL.md",
+    "line": 3,
+    "data": {
+      "pattern": "interpolation"
+    }
+  },
+  {
+    "code": "LOOM101",
+    "severity": "error",
+    "file": "SKILL.md",
+    "line": 7,
+    "data": {
+      "pattern": "unfinished task"
+    }
+  },
+  {
+    "code": "LOOM101",
+    "severity": "error",
+    "file": "SKILL.md",
+    "line": 7,
+    "data": {
+      "pattern": "unfinished task"
+    }
+  },
+  {
+    "code": "LOOM101",
+    "severity": "error",
+    "file": "SKILL.md",
+    "line": 9,
+    "data": {
+      "pattern": "repository"
+    }
+  },
+  {
+    "code": "LOOM101",
+    "severity": "error",
+    "file": "SKILL.md",
+    "line": 12,
+    "data": {
+      "pattern": "example domain"
+    }
+  },
+  {
+    "code": "LOOM101",
+    "severity": "error",
+    "file": "SKILL.md",
+    "line": 15,
+    "data": {
+      "pattern": "organization"
+    }
+  }
+]

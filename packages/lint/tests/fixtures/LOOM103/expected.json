@@ -1,0 +1,17 @@
+[
+  {
+    "code": "LOOM103",
+    "severity": "warn",
+    "file": "references/orphan-a.md"
+  },
+  {
+    "code": "LOOM103",
+    "severity": "warn",
+    "file": "references/orphan-b.md"
+  },
+  {
+    "code": "LOOM103",
+    "severity": "warn",
+    "file": "references/sub/orphan-c.md"
+  }
+]

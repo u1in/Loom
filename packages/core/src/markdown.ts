@@ -7,7 +7,22 @@ import { parse as parseYaml } from 'yaml';
 export const processor = unified()
   .use(parse)
   .use(frontmatter)
-  .use(stringify, { bullet: '-', emphasis: '*', fences: true });
+  .use(stringify, {
+    bullet: '-',
+    emphasis: '*',
+    fences: true,
+    join: [
+      (left, right) => {
+        if (
+          left.type === 'html' &&
+          /^<!--[\s\S]*-->$/.test(left.value) &&
+          left.position &&
+          right.position?.start.line === left.position.end.line + 1
+        )
+          return 0;
+      },
+    ],
+  });
 
 export const parseSkillDocument = (source: string, label: string) => {
   const tree = processor.parse(source);

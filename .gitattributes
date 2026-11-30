@@ -1,0 +1,2 @@
+/examples/demo-repo/skills/**/*.md text eol=lf
+/packages/lint/tests/fixtures/**/input/**/*.md text eol=lf

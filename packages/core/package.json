@@ -29,6 +29,7 @@
     "loom": "./dist/cli.js"
   },
   "dependencies": {
+    "@u1in/loom-lint": "workspace:^",
     "@u1in/loom-plugin-install-doc": "workspace:^",
     "cac": "^6.7.14",
     "fast-glob": "^3.3.3",

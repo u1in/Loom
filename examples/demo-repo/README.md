@@ -1,10 +1,10 @@
 # demo-repo
 
-Loom 的端到端示例，同时是 workspace 成员。它用一份真实配置跑通两个 Skill 的公共说明、变量插值、注入、替换、自定义插件和官方安装文档插件。
+Loom 的端到端示例，同时是 workspace 成员。它用同一份配置演示公共说明、变量插值、注入、替换、安装文档和最终产物检查。
 
 ```bash
 pnpm --filter demo-repo build   # loom build
-pnpm --filter demo-repo test    # loom build --check-determinism
+pnpm --filter demo-repo test    # 确定性与产物诊断
 ```
 
 ## 文件
@@ -15,12 +15,15 @@ demo-repo/
 ├── src/
 │   ├── partials/notice.md
 │   └── skills/
+│       ├── budget-demo/
 │       ├── pr-review/SKILL.md
 │       └── release-notes/SKILL.md
 └── skills/            # 纳入版本管理的示例构建产物
 ```
 
 `skills/` 是供查看的示例产物，源码或配置变更后请重新构建并一同更新；不要手动修改产物。`.loom-cache/` 仍被 Git 忽略。
+
+`budget-demo` 刻意超出声明的入口预算并保留一份未链接的草稿。默认构建会输出 `LOOM102` 和 `LOOM103`，仍能写出产物。自定义文件名检查通过 `onArtifact` 读取最终文件并调用 `report`。[自定义检查插件](artifact-check.ts)
 
 ## 配置演示了什么
 

@@ -24,7 +24,7 @@ const fixture = async (installDoc?: LoadedConfig['installDoc']) => {
     rootDir: root,
     output: 'dist',
     skills: [{ name: 'demo', source: 'src' }],
-    baseUrl: 'https://gitlab.example.com/group/repo/-/raw/main/skills/{{name}}/',
+    baseUrl: 'https://gitlab.example.test/group/repo/-/raw/main/skills/{{name}}/',
     installDoc,
   };
   return { root, config };
@@ -33,11 +33,11 @@ const fixture = async (installDoc?: LoadedConfig['installDoc']) => {
 describe('installDoc build', () => {
   it('emits INSTALL.md by default with the interpolated publishing address', async () => {
     const { root, config } = await fixture();
-    config.baseUrl = 'https://gitlab.example.com/group/repo/-/raw/{{REF}}/skills/{{name}}/';
+    config.baseUrl = 'https://gitlab.example.test/group/repo/-/raw/{{REF}}/skills/{{name}}/';
     config.variables = { REF: 'skills-release' };
     await build(config);
     const doc = await readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8');
-    const url = 'https://gitlab.example.com/group/repo/-/tree/skills-release/skills/demo';
+    const url = 'https://gitlab.example.test/group/repo/-/tree/skills-release/skills/demo';
     expect(doc).toBe(
       '请使用 `skills` CLI，从 [' + url + '](' + url + ') 将 `demo` 安装到当前 harness。\n',
     );
@@ -71,14 +71,14 @@ describe('installDoc build', () => {
         },
         installDoc({
           file: 'SETUP.md',
-          source: 'https://example.com/{{name}}',
+          source: 'https://example.test/{{name}}',
           text: '{{description}} {{source}}\n',
         }),
       ];
       await build(config);
       const output = path.join(root, 'dist/skills/demo');
       await expect(readFile(path.join(output, 'SETUP.md'), 'utf8')).resolves.toBe(
-        'Updated https://example.com/demo\n',
+        'Updated https://example.test/demo\n',
       );
       await expect(readFile(path.join(output, 'INSTALL.md'))).rejects.toMatchObject({
         code: 'ENOENT',
@@ -92,7 +92,7 @@ describe('installDoc build', () => {
       template: 'partials/install.md',
       skills: ['demo'],
       file: 'SETUP.md',
-      source: 'https://example.com/skills/{{name}}',
+      source: 'https://example.test/skills/{{name}}',
     });
     await mkdir(path.join(root, 'partials'));
     await writeFile(
@@ -109,7 +109,7 @@ describe('installDoc build', () => {
     await build(config);
     const doc = await readFile(path.join(root, 'dist/skills/demo/SETUP.md'), 'utf8');
     expect(doc).toBe(
-      '# demo\n\n1.0.0 · Loom · [docs](https://gitlab.example.com/group/repo/-/raw/main/skills/demo/SKILL.md) · https://example.com/skills/demo\n',
+      '# demo\n\n1.0.0 · Loom · [docs](https://gitlab.example.test/group/repo/-/raw/main/skills/demo/SKILL.md) · https://example.test/skills/demo\n',
     );
     await expect(readFile(path.join(root, 'dist/skills/other/SETUP.md'), 'utf8')).rejects.toThrow();
   });

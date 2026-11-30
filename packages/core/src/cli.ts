@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { cac } from 'cac';
+import { version } from '../package.json';
 import { loadConfig } from './config';
 import { build } from './pipeline';
 const cli = cac('loom');
@@ -18,7 +19,7 @@ cli
     }
   });
 cli.help();
-cli.version('0.5.0');
+cli.version(version);
 try {
   cli.parse();
 } catch (e) {
