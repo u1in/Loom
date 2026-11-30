@@ -125,11 +125,13 @@ loadConfig（加载配置、发现入口并验证 Skill 列表）
       onSkillStart
       injectCommonNotice（metadata.loom.commonNotice === false 时跳过）
       [transforms，before-replace，按注册顺序]
+      原位展开 import 指令，收集按需引用
       applyReplacements（含变量插值）
       [transforms，after-replace]
       [metadata transforms] → 每次执行后校验保留字段
       YAML 回写（lineWidth: 0，sortMapEntries: false）→ 序列化 Markdown
       复制资源文件（应用 exclude，文本执行替换，二进制直接复制，保留权限位）
+      写入本次按需引入的 Markdown 资源
       onEmitFiles（默认安装文档插件在此发射 INSTALL.md）
       Markdown 链接补全与相对链接校验
       --check 比较哈希 / 否则写入 .<name>.tmp 后整体替换
@@ -238,6 +240,26 @@ const plugin: LoomPlugin = {
 相同源码、相同配置、相同 Loom 版本，产物逐字节一致。实现手段：不写时间戳与随机值、不保留 mtime、所有 glob 结果按路径排序、文本换行统一为 `\n`、`remark-stringify` 固定 `bullet: '-'` / `emphasis: '*'` / `fences: true`、`yaml.stringify` 固定 `lineWidth: 0` 与 `sortMapEntries: false`、替换与变换顺序写死、写入采用临时目录、备份和失败回滚。
 
 确定性只覆盖核心与内置能力；配置里的随机值、时间戳，以及会读取环境的插件都可能破坏它，请用 `loom build --check-determinism` 在 CI 中兜底。
+
+### 在正文中引入共享 Markdown
+
+在希望出现正文或链接的位置写下一条独立的 Markdown 注释。`src` 相对于 Loom 配置文件目录，指向项目内的 `.md` 文件。
+
+```md
+## 执行前
+
+<!-- <import src="./partials/preflight.md" /> -->
+
+<!-- <import src="./partials/windows-wsl.md" when="遇到 Windows 或 WSL 路径问题时" /> -->
+```
+
+只有 `src` 时，Loom 在原位展开 Markdown 正文。带 `when` 时，Loom 把文件随当前 Skill 打包到 `references/loom/windows-wsl.md`，在原位生成下列链接。链接使用文件的第一个一级标题，缺少一级标题时使用文件名。
+
+```md
+遇到 Windows 或 WSL 路径问题时，阅读 [Windows / WSL 排查指南](references/loom/windows-wsl.md)。
+```
+
+`when` 是给 agent 的阅读条件。同一个 Skill 多次引用同一文件时只打包一份。按需文件的相对链接按 `SKILL.md` 所在目录编写，Loom 会随文件位置调整链接。生成的本地链接在配置 `baseUrl` 时也保持相对。代码块中的指令示例保留原样。导入文件可以包含普通 Markdown 和相对链接，当前版本只从入口展开 import 指令。
 
 ### 批量织入公共说明
 

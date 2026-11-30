@@ -36,6 +36,7 @@ import type {
 import { validatePlugins } from './plugin';
 import { INSTALL_DOC_PLUGIN_NAME, installDoc } from '@u1in/loom-plugin-install-doc';
 import { parseSkillDocument, processor } from './markdown';
+import { expandImports, isImportLink, rebaseImportLinks } from './imports';
 
 const normalize = (s: string) => s.replace(/\r\n?/g, '\n');
 const obj = (value: unknown): Record<string, unknown> =>
@@ -369,6 +370,7 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
         }
     };
     await transform(before, 'before-replace');
+    const imports = await expandImports(tree, config.rootDir, skill.name + '/' + entry);
     const replace = (text: string, file: string) => {
       let result = interpolate(text);
       for (const rule of config.replacements ?? [])
@@ -423,6 +425,24 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
         : Buffer.from(replace(normalize(bytes.toString('utf8')), file));
       files.set(file, { data, mode: (await stat(path.join(source, file))).mode });
     }
+    const importedPaths = [...imports.keys()].map((file) => file.toLowerCase());
+    const hasImportCollision = (file: string) => {
+      const normalized = file.toLowerCase();
+      return importedPaths.some(
+        (imported) =>
+          normalized === imported ||
+          normalized.startsWith(imported + '/') ||
+          imported.startsWith(normalized + '/'),
+      );
+    };
+    for (const file of files.keys())
+      if (hasImportCollision(file))
+        throw new Error(skill.name + ': import conflicts with source output ' + file);
+    if (new Set(importedPaths).size !== importedPaths.length)
+      throw new Error(skill.name + ': Markdown imports share a case-insensitive output path');
+    for (const [file, { text }] of imports)
+      files.set(file, { data: Buffer.from(rebaseImportLinks(replace(text, file), file)) });
+
     const baseUrl = config.baseUrl && interpolate(config.baseUrl);
     const emitCtx: EmitContext = {
       skillName: skill.name,
@@ -436,14 +456,17 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       readSource,
       build: ctx,
       emit: (p, data) => {
-        files.set(safePath(p), { data: Buffer.isBuffer(data) ? data : Buffer.from(data) });
+        const file = safePath(p);
+        if (hasImportCollision(file))
+          throw new Error(skill.name + ': import conflicts with emitted output ' + file);
+        files.set(file, { data: Buffer.isBuffer(data) ? data : Buffer.from(data) });
       },
     };
     await runHooks(emitHooks, emitCtx, 'onEmitFiles');
     if (baseUrl) {
       const directoryUrl = new URL(baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
       for (const [file, value] of files) {
-        if (!/\.md$/i.test(file)) continue;
+        if (!/\.md$/i.test(file) || imports.has(file)) continue;
         const links = processor.parse(value.data.toString('utf8'));
         const documentUrl = new URL(
           file.split('/').map(encodeURIComponent).join('/'),
@@ -454,7 +477,8 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
           if (
             (node.type === 'link' || node.type === 'image' || node.type === 'definition') &&
             node.url &&
-            !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(node.url)
+            !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(node.url) &&
+            !isImportLink(file, node.url, imports)
           ) {
             node.url = new URL(node.url, documentUrl).href;
             changed = true;
