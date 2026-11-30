@@ -5,6 +5,7 @@ import { deriveSource, renderInstallDoc } from './render';
 
 export interface InstallDocOptions {
   file?: string;
+  branch?: string;
   source?: string;
   template?: string;
   text?: string;
@@ -41,6 +42,7 @@ export const installDocOptionsSchema = z
       .string()
       .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/)
       .optional(),
+    branch: z.string().trim().min(1).optional(),
     source: z.string().min(1).optional(),
     template: z.string().min(1).optional(),
     text: z.string().min(1).optional(),
@@ -74,7 +76,9 @@ export const installDoc = (input: InstallDocOptions = {}) => {
         const template = options.template
           ? await readFile(path.resolve(config.rootDir, options.template), 'utf8')
           : options.text;
-        const source = options.source ? ctx.interpolate(options.source) : deriveSource(ctx.baseUrl);
+        const source = options.source
+          ? ctx.interpolate(options.source)
+          : deriveSource(ctx.baseUrl, options.branch);
         if (!source && ctx.baseUrl)
           logger.warn(
             ctx.skillName + ': install source is unknown, set installDoc.source to provide it',

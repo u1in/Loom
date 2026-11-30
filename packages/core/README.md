@@ -94,13 +94,14 @@ import { defineConfig } from '@u1in/loom-core';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 
 export default defineConfig({
-  plugins: [installDoc({ file: 'SETUP.md' })],
+  plugins: [installDoc({ branch: 'publish/skills' })],
 });
 ```
 
 显式插件优先于自动注册。插件工厂和顶层配置对象共用以下选项：
 
-- Loom 从 GitLab 或 GitHub 的 raw 发布地址推导安装链接，保留分支或标签以及 Skill 目录。`source` 可覆盖推导结果，支持 `{{name}}` 等变量。缺少安装来源时，文案提示从当前目录安装。配置了无法推导的 `baseUrl` 时，构建会告警。
+- `branch` 设置 Skill 发布分支，默认是 `skill-release`。使用自动注册时可写 `installDoc: { branch: 'publish/skills' }`。Loom 从 GitLab 或 GitHub 的 raw `baseUrl` 读取仓库和 Skill 目录，再用该分支生成安装链接。
+- `source` 可覆盖推导结果，支持 `{{name}}` 等变量。缺少安装来源时，文案提示从当前目录安装。配置了无法推导的 `baseUrl` 时，构建会告警。
 - `file` 改输出文件名，必须是 Skill 根目录下的 `.md` 文件名。
 - `template` 指定模板文件，`text` 直接内联模板，二者互斥。模板支持 `{{name}}`、`{{skill}}`、`{{version}}`、`{{description}}`、`{{source}}` 与 `variables`。未定义变量原样保留并告警。
 - `skills` 限定生效范围。

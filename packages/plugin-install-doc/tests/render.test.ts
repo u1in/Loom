@@ -2,21 +2,35 @@ import { describe, it, expect, vi } from 'vitest';
 import { deriveSource, renderInstallDoc } from '../src/render';
 
 describe('deriveSource', () => {
-  it('preserves the GitLab ref and Skill directory, including repository subgroups', () => {
+  it('uses a custom GitLab branch and preserves the repository subgroups and Skill directory', () => {
     expect(
       deriveSource(
-        'https://gitlab.example.com/group/subgroup/repo/-/raw/skills-release/skills/demo/',
+        'https://gitlab.example.com/group/subgroup/repo/-/raw/main/skills/demo/',
+        'publish/skills',
       ),
-    ).toBe('https://gitlab.example.com/group/subgroup/repo/-/tree/skills-release/skills/demo');
+    ).toBe('https://gitlab.example.com/group/subgroup/repo/-/tree/publish/skills/skills/demo');
   });
 
-  it('derives GitHub tree links from raw and blob addresses', () => {
-    const tree = 'https://github.com/u1in/Loom/tree/v1/skills/demo';
+  it('uses the configured branch when it is already present in the raw URL', () => {
+    expect(
+      deriveSource(
+        'https://raw.githubusercontent.com/u1in/Loom/refs/heads/publish/skills/skills/demo/',
+        'publish/skills',
+      ),
+    ).toBe('https://github.com/u1in/Loom/tree/publish/skills/skills/demo');
+  });
+
+  it('defaults to skill-release in GitHub tree links from raw and blob addresses', () => {
+    const tree = 'https://github.com/u1in/Loom/tree/skill-release/skills/demo';
     expect(deriveSource('https://raw.githubusercontent.com/u1in/Loom/v1/skills/demo/')).toBe(tree);
     expect(
       deriveSource('https://raw.githubusercontent.com/u1in/Loom/refs/tags/v1/skills/demo/'),
     ).toBe(tree);
     expect(deriveSource('https://github.com/u1in/Loom/raw/v1/skills/demo/')).toBe(tree);
+    expect(deriveSource('https://github.com/u1in/Loom/raw/refs/heads/main/skills/demo/')).toBe(
+      tree,
+    );
+    expect(deriveSource('https://github.com/u1in/Loom/raw/archive%2Fold/skills/demo/')).toBe(tree);
     expect(deriveSource('https://github.com/u1in/Loom/blob/v1/skills/demo/')).toBe(tree);
   });
 

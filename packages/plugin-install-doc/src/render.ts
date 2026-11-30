@@ -1,18 +1,32 @@
-export const deriveSource = (baseUrl?: string): string | undefined => {
+const useBranch = (refAndDirectory: string, branch: string): string => {
+  const encodedBranch = encodeURIComponent(branch)
+    .replaceAll('%2F', '/')
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29');
+  if (refAndDirectory === encodedBranch || refAndDirectory.startsWith(encodedBranch + '/'))
+    return refAndDirectory;
+  return refAndDirectory.replace(/^[^/]+/, () => encodedBranch);
+};
+
+export const deriveSource = (baseUrl?: string, branch = 'skill-release'): string | undefined => {
   if (!baseUrl || !URL.canParse(baseUrl)) return undefined;
   const url = new URL(baseUrl);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
   const pathname = url.pathname.replace(/\/+$/, '');
   const gitlab = /^\/(.+?)\/-\/raw\/(.+)$/.exec(pathname);
-  if (gitlab) return url.origin + '/' + gitlab[1] + '/-/tree/' + gitlab[2];
+  if (gitlab?.[2]) return url.origin + '/' + gitlab[1] + '/-/tree/' + useBranch(gitlab[2], branch);
 
   if (url.hostname === 'raw.githubusercontent.com') {
     const github = /^\/([^/]+\/[^/]+)\/(?:refs\/(?:heads|tags)\/)?(.+)$/.exec(pathname);
-    if (github) return 'https://github.com/' + github[1] + '/tree/' + github[2];
+    if (github?.[2])
+      return 'https://github.com/' + github[1] + '/tree/' + useBranch(github[2], branch);
   }
   if (url.hostname === 'github.com' || url.hostname === 'www.github.com') {
-    const github = /^\/([^/]+\/[^/]+)\/(?:raw|blob)\/(.+)$/.exec(pathname);
-    if (github) return 'https://github.com/' + github[1] + '/tree/' + github[2];
+    const github = /^\/([^/]+\/[^/]+)\/(?:raw|blob)\/(?:refs\/(?:heads|tags)\/)?(.+)$/.exec(
+      pathname,
+    );
+    if (github?.[2])
+      return 'https://github.com/' + github[1] + '/tree/' + useBranch(github[2], branch);
   }
   return undefined;
 };

@@ -31,21 +31,27 @@ const fixture = async (installDoc?: LoadedConfig['installDoc']) => {
 };
 
 describe('installDoc build', () => {
-  it('emits INSTALL.md by default with the interpolated publishing address', async () => {
-    const { root, config } = await fixture();
-    config.baseUrl = 'https://gitlab.example.test/group/repo/-/raw/{{REF}}/skills/{{name}}/';
-    config.variables = { REF: 'skills-release' };
-    await build(config);
-    const doc = await readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8');
-    const url = 'https://gitlab.example.test/group/repo/-/tree/skills-release/skills/demo';
-    expect(doc).toBe(
-      '请使用 `skills` CLI，从 [' + url + '](' + url + ') 将 `demo` 安装到当前 harness。\n',
-    );
-    await build(config, { check: true });
-    const first = await hashFiles(path.join(root, 'dist'));
-    await build(config);
-    expect(await hashFiles(path.join(root, 'dist'))).toEqual(first);
-  });
+  it.each([
+    [undefined, 'skill-release'],
+    [{ branch: 'publish/skills' }, 'publish/skills'],
+  ] as const)(
+    'emits INSTALL.md with the publishing branch configured by %j',
+    async (options, branch) => {
+      const { root, config } = await fixture(options);
+      config.baseUrl = 'https://gitlab.example.test/group/repo/-/raw/{{REF}}/skills/{{name}}/';
+      config.variables = { REF: 'main' };
+      await build(config);
+      const doc = await readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8');
+      const url = `https://gitlab.example.test/group/repo/-/tree/${branch}/skills/demo`;
+      expect(doc).toBe(
+        '请使用 `skills` CLI，从 [' + url + '](' + url + ') 将 `demo` 安装到当前 harness。\n',
+      );
+      await build(config, { check: true });
+      const first = await hashFiles(path.join(root, 'dist'));
+      await build(config);
+      expect(await hashFiles(path.join(root, 'dist'))).toEqual(first);
+    },
+  );
 
   it('omits the generated document after disabling installDoc', async () => {
     const { root, config } = await fixture();
@@ -71,6 +77,7 @@ describe('installDoc build', () => {
         },
         installDoc({
           file: 'SETUP.md',
+          branch: 'publish/skills',
           source: 'https://example.test/{{name}}',
           text: '{{description}} {{source}}\n',
         }),
