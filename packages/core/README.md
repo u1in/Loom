@@ -87,7 +87,7 @@ loom --help
 
 ## 安装文档
 
-Loom 默认启用官方安装文档插件，为每个 Skill 生成一句面向当前 harness 的中文安装指引。`installDoc: true` 显式启用，`installDoc: false` 关闭自动注册。也可以安装并从 [@u1in/loom-plugin-install-doc](../plugin-install-doc/README.md) 导入 `installDoc()`：
+Loom 默认启用官方安装文档插件。它生成 `INSTALL.md` 承载通用安装流程，并在 Skill 已有的 `README.md` 头部插入一句话安装指令（包在语言标注为 `text` 的代码块里，方便直接复制）；没有 README 就跳过，不替作者生成。`installDoc: true` 显式启用，`installDoc: false` 关闭自动注册。也可以安装并从 [@u1in/loom-plugin-install-doc](../plugin-install-doc/README.md) 导入 `installDoc()`：
 
 ```ts
 import { defineConfig } from '@u1in/loom-core';
@@ -101,12 +101,12 @@ export default defineConfig({
 显式插件优先于自动注册。插件工厂和顶层配置对象共用以下选项：
 
 - `branch` 设置 Skill 发布分支，默认是 `skill-release`。使用自动注册时可写 `installDoc: { branch: 'publish/skills' }`。Loom 从 GitLab 或 GitHub 的 raw `baseUrl` 读取仓库和 Skill 目录，再用该分支生成安装链接。
-- `source` 可覆盖推导结果，支持 `{{name}}` 等变量。缺少安装来源时，文案提示从当前目录安装。配置了无法推导的 `baseUrl` 时，构建会告警。
-- `file` 改输出文件名，必须是 Skill 根目录下的 `.md` 文件名。
-- `template` 指定模板文件，`text` 直接内联模板，二者互斥。模板支持 `{{name}}`、`{{skill}}`、`{{version}}`、`{{description}}`、`{{source}}` 与 `variables`。未定义变量原样保留并告警。
+- `source` 可覆盖推导结果，支持 `{{name}}` 等变量。**推导不出安装来源且没有显式配置 `source` 时，构建直接报错**，一句话指令必须带链接。
+- `file` 改 `INSTALL.md` 的文件名，`readme` 改要处理的 README 文件名，都必须是 Skill 根目录下的 `.md` 文件名；`readme: false` 关闭 README 处理。
+- `template` 指定 `INSTALL.md` 的模板文件，`text` 直接内联模板，二者互斥。模板支持 `{{name}}`、`{{skill}}`、`{{version}}`、`{{description}}`、`{{source}}` 与 `variables`。未定义变量原样保留并告警。
 - `skills` 限定生效范围。
 
-生成的文档与其他 Markdown 一样参与 `baseUrl` 链接补全和 `--check`。源码或构建产物已有同名文件时跳过并告警。
+生成的文档与其他 Markdown 一样参与 `baseUrl` 链接补全和 `--check`。`INSTALL.md` 在源码或构建产物已有同名文件时跳过并告警；README 则把带代码块的安装小节插到首个标题之后，不动原有正文，重复构建不会插第二次。两者都在构建写出产物时完成，产物即最终版本，不需要事后脚本再改文件。
 
 ## 构建管线
 

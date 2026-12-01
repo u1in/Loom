@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { deriveSource, renderInstallDoc } from '../src/render';
+import {
+  deriveSource,
+  renderInstallDoc,
+  renderInstallPrompt,
+  renderInstallReadme,
+} from '../src/render';
 
 describe('deriveSource', () => {
   it('uses a custom GitLab branch and preserves the repository subgroups and Skill directory', () => {
@@ -41,26 +46,28 @@ describe('deriveSource', () => {
   });
 });
 
-describe('renderInstallDoc', () => {
-  const base = {
-    name: 'demo',
-    version: '1.0.0',
-    description: '演示用 Skill',
-    source: 'https://gitlab.example.com/group/repo.git',
-  };
+const source = 'https://gitlab.example.com/group/repo.git';
+const base = { name: 'demo', version: '1.0.0', description: '演示用 Skill', source };
 
-  it('renders a one-line Chinese prompt for the current harness', () => {
-    const link =
-      '[https://gitlab.example.com/group/repo.git](https://gitlab.example.com/group/repo.git)';
-    expect(renderInstallDoc(base)).toBe(
-      '请使用 `skills` CLI，从 ' + link + ' 将 `demo` 安装到当前 harness。\n',
-    );
+describe('renderInstallPrompt', () => {
+  it('asks the harness to install the skill and verify it', () => {
+    expect(renderInstallPrompt(source)).toBe('把这个技能装到你自己身上，装完确认它能用：' + source);
   });
+});
 
-  it('uses the local directory when no source is available', () => {
-    expect(renderInstallDoc({ name: 'demo', version: '1.0.0' })).toBe(
-      '请从本目录将 `demo` 安装到当前 harness。\n',
-    );
+describe('renderInstallDoc', () => {
+  it('renders a harness-agnostic guide without inventing paths or commands', () => {
+    const doc = renderInstallDoc(base);
+    expect(
+      doc.startsWith('# 安装 demo\n\n把这个技能装到你自己身上，装完确认它能用：' + source),
+    ).toBe(true);
+    expect(doc).toContain('Claude Code、Codex、Cursor、WorkBuddy');
+    expect(doc).toContain('不要凭印象猜');
+    expect(doc).toContain('让 harness 读它自己的配置或帮助信息');
+    expect(doc).toContain('- [ ] harness 能列出 `demo`');
+    expect(doc).not.toContain('{{');
+    expect(doc).not.toMatch(/~\/\.|\/Library\/|AppData/);
+    expect(doc.endsWith('\n')).toBe(true);
   });
 
   it('interpolates templates and keeps unknown variables', () => {
@@ -75,5 +82,42 @@ describe('renderInstallDoc', () => {
     const unknown = renderInstallDoc({ ...base, template: '{{MISSING}}', warn });
     expect(unknown).toBe('{{MISSING}}\n');
     expect(warn).toHaveBeenCalledWith('install doc: unknown variable MISSING');
+  });
+});
+
+describe('renderInstallReadme', () => {
+  const file = 'INSTALL.md';
+  const block = ['```text', '把这个技能装到你自己身上，装完确认它能用：' + source, '```'].join(
+    '\n',
+  );
+  const section = ['## 安装', '', block, '', '完整安装流程见 [INSTALL.md](INSTALL.md)。'].join(
+    '\n',
+  );
+
+  it('inserts the prompt after the title of the readme the author wrote', () => {
+    expect(renderInstallReadme({ source, file, existing: '# demo\n\n作者写的说明。\n' })).toBe(
+      '# demo\n\n' + section + '\n\n作者写的说明。\n',
+    );
+    expect(renderInstallReadme({ source, file, existing: '# demo\n' })).toBe(
+      '# demo\n\n' + section + '\n',
+    );
+  });
+
+  it('inserts the prompt at the very top when the readme has no title', () => {
+    expect(renderInstallReadme({ source, file, existing: '作者写的说明。\n' })).toBe(
+      section + '\n\n作者写的说明。\n',
+    );
+  });
+
+  it('does not insert the prompt twice', () => {
+    const existing = '# demo\n\n作者写的说明。\n';
+    const once = renderInstallReadme({ source, file, existing });
+    expect(renderInstallReadme({ source, file, existing: once })).toBe(once);
+  });
+
+  it('links the custom install document name', () => {
+    expect(
+      renderInstallReadme({ source, file: 'SETUP.md', existing: '# demo\n\n作者写的说明。\n' }),
+    ).toContain('完整安装流程见 [SETUP.md](SETUP.md)。');
   });
 });

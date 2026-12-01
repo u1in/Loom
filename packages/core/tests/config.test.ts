@@ -27,7 +27,7 @@ describe('configuration', () => {
     roots.push(root);
     await writeFile(
       path.join(root, 'loom.config.mjs'),
-      "export default {installDoc: {skills: ['alpha']}};",
+      "export default {installDoc: {skills: ['alpha'], source: 'https://example.test/skills/{{name}}'}};",
     );
     for (const name of ['zeta', 'alpha']) {
       const source = path.join(root, 'src/skills', name);
@@ -77,7 +77,11 @@ describe('configuration', () => {
     const skillsPath = 'packages/{first,second}/src/SKILL.source.md';
     await writeFile(
       path.join(root, 'loom.config.mjs'),
-      'export default ' + JSON.stringify({ skillsPath, installDoc: { skills: ['review'] } }),
+      'export default ' +
+        JSON.stringify({
+          skillsPath,
+          installDoc: { skills: ['review'], source: 'https://example.test/skills/{{name}}' },
+        }),
     );
     for (const [directory, name] of [
       ['second', 'release'],

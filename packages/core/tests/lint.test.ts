@@ -26,6 +26,7 @@ const fixture = async (body = '') => {
     rootDir,
     output: 'out',
     skills: [{ name: 'demo', source: 'source' }],
+    installDoc: false,
   };
   return { config, source, output };
 };

@@ -15,6 +15,10 @@ afterEach(async () => {
 const skillSource =
   '---\nname: demo\ndescription: 演示用 Skill\nmetadata:\n  version: 1.0.0\n---\n\n# Demo\n';
 
+const prompt = (url: string) => '把这个技能装到你自己身上，装完确认它能用：' + url;
+
+const promptBlock = (url: string) => ['```text', prompt(url), '```'].join('\n');
+
 const fixture = async (installDoc?: LoadedConfig['installDoc']) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'loom-install-'));
   dirs.push(root);
@@ -35,16 +39,22 @@ describe('installDoc build', () => {
     [undefined, 'skill-release'],
     [{ branch: 'publish/skills' }, 'publish/skills'],
   ] as const)(
-    'emits INSTALL.md with the publishing branch configured by %j',
+    'emits INSTALL.md and prefixes the readme with the branch configured by %j',
     async (options, branch) => {
       const { root, config } = await fixture(options);
       config.baseUrl = 'https://gitlab.example.test/group/repo/-/raw/{{REF}}/skills/{{name}}/';
       config.variables = { REF: 'main' };
+      await writeFile(path.join(root, 'src/README.md'), '# demo\n\n作者写的说明。\n');
       await build(config);
-      const doc = await readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8');
       const url = `https://gitlab.example.test/group/repo/-/tree/${branch}/skills/demo`;
-      expect(doc).toBe(
-        '请使用 `skills` CLI，从 [' + url + '](' + url + ') 将 `demo` 安装到当前 harness。\n',
+      const doc = await readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8');
+      expect(doc.startsWith('# 安装 demo\n\n' + prompt(url))).toBe(true);
+      expect(doc).toContain('Claude Code、Codex、Cursor、WorkBuddy');
+      const readme = await readFile(path.join(root, 'dist/skills/demo/README.md'), 'utf8');
+      expect(readme).toBe(
+        '# demo\n\n## 安装\n\n' +
+          promptBlock(url) +
+          '\n\n完整安装流程见 [INSTALL.md](https://gitlab.example.test/group/repo/-/raw/main/skills/demo/INSTALL.md)。\n\n作者写的说明。\n',
       );
       await build(config, { check: true });
       const first = await hashFiles(path.join(root, 'dist'));
@@ -56,12 +66,24 @@ describe('installDoc build', () => {
   it('omits the generated document after disabling installDoc', async () => {
     const { root, config } = await fixture();
     const file = path.join(root, 'dist/skills/demo/INSTALL.md');
+    const readme = path.join(root, 'dist/skills/demo/README.md');
+    await writeFile(path.join(root, 'src/README.md'), '# demo\n\n作者写的说明。\n');
     await build(config);
-    await expect(readFile(file, 'utf8')).resolves.toContain('安装到当前 harness');
+    await expect(readFile(file, 'utf8')).resolves.toContain('把这个技能装到你自己身上');
+    await expect(readFile(readme, 'utf8')).resolves.toContain('把这个技能装到你自己身上');
     config.installDoc = false;
     await build(config);
     await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(readme, 'utf8')).toBe('# demo\n\n作者写的说明。\n');
     await build(config, { check: true });
+  });
+
+  it('rejects the build when the install source is unknown', async () => {
+    const { config } = await fixture({ skills: ['demo'] });
+    config.baseUrl = undefined;
+    await expect(build(config)).rejects.toThrow(
+      'demo: install source is unknown, set installDoc.source to provide it',
+    );
   });
 
   it.each([undefined, true, false])(
@@ -82,10 +104,17 @@ describe('installDoc build', () => {
           text: '{{description}} {{source}}\n',
         }),
       ];
+      await writeFile(path.join(root, 'src/README.md'), '# demo\n\n作者写的说明。\n');
       await build(config);
       const output = path.join(root, 'dist/skills/demo');
       await expect(readFile(path.join(output, 'SETUP.md'), 'utf8')).resolves.toBe(
         'Updated https://example.test/demo\n',
+      );
+      const readme = await readFile(path.join(output, 'README.md'), 'utf8');
+      expect(readme).toBe(
+        '# demo\n\n## 安装\n\n' +
+          promptBlock('https://example.test/demo') +
+          '\n\n完整安装流程见 [SETUP.md](https://gitlab.example.test/group/repo/-/raw/main/skills/demo/SETUP.md)。\n\n作者写的说明。\n',
       );
       await expect(readFile(path.join(output, 'INSTALL.md'))).rejects.toMatchObject({
         code: 'ENOENT',
@@ -119,6 +148,49 @@ describe('installDoc build', () => {
       '# demo\n\n1.0.0 · Loom · [docs](https://gitlab.example.test/group/repo/-/raw/main/skills/demo/SKILL.md) · https://example.test/skills/demo\n',
     );
     await expect(readFile(path.join(root, 'dist/skills/other/SETUP.md'), 'utf8')).rejects.toThrow();
+    await expect(
+      readFile(path.join(root, 'dist/skills/other/README.md'), 'utf8'),
+    ).rejects.toThrow();
+  });
+
+  it('prefixes the readme the author wrote and stays idempotent', async () => {
+    const { root, config } = await fixture(true);
+    await writeFile(path.join(root, 'src/README.md'), '# demo\n\n手写说明。\n');
+    await build(config);
+    const file = path.join(root, 'dist/skills/demo/README.md');
+    const url = 'https://gitlab.example.test/group/repo/-/tree/skill-release/skills/demo';
+    const readme = await readFile(file, 'utf8');
+    expect(readme).toBe(
+      '# demo\n\n## 安装\n\n' +
+        promptBlock(url) +
+        '\n\n完整安装流程见 [INSTALL.md](https://gitlab.example.test/group/repo/-/raw/main/skills/demo/INSTALL.md)。\n\n手写说明。\n',
+    );
+    await build(config);
+    expect(await readFile(file, 'utf8')).toBe(readme);
+    await build(config, { check: true });
+  });
+
+  it('leaves a skill without a readme alone', async () => {
+    const { root, config } = await fixture();
+    await build(config);
+    await expect(readFile(path.join(root, 'dist/skills/demo/README.md'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    await expect(
+      readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8'),
+    ).resolves.toContain('# 安装 demo');
+  });
+
+  it('skips the readme when it is disabled', async () => {
+    const { root, config } = await fixture({ readme: false });
+    await writeFile(path.join(root, 'src/README.md'), '# demo\n\n作者写的说明。\n');
+    await build(config);
+    expect(await readFile(path.join(root, 'dist/skills/demo/README.md'), 'utf8')).toBe(
+      '# demo\n\n作者写的说明。\n',
+    );
+    await expect(
+      readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8'),
+    ).resolves.toContain('# 安装 demo');
   });
 
   it('keeps a hand-written INSTALL.md from the source directory', async () => {

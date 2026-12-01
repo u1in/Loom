@@ -38,7 +38,9 @@ export default defineConfig({
     }),
     suffixPlugin({ content: ['Built for {{PROJECT_NAME}}.'] }),
     gitCheck,
-    installDoc(),
+    installDoc({
+      source: 'https://github.com/u1in/loom/tree/main/examples/demo-repo/skills/{{name}}',
+    }),
     artifactCheck,
   ],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'Loom Demo' }],

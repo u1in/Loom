@@ -27,6 +27,7 @@ const fixture = async (prefix: PrefixPluginOptions['content'] = ['Notice {{name}
     output: 'dist',
     skills: [{ name: 'demo', source: 'src' }],
     variables: { PROJECT: 'World' },
+    installDoc: { source: 'https://example.test/skills/{{name}}' },
     injections: {
       metadata: [{ path: 'a.b', value: 1 }],
     },

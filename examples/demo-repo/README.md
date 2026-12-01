@@ -16,7 +16,9 @@ demo-repo/
 │   ├── partials/notice.md
 │   └── skills/
 │       ├── budget-demo/
-│       ├── pr-review/SKILL.md
+│       ├── pr-review/
+│       │   ├── README.md
+│       │   └── SKILL.md
 │       └── release-notes/SKILL.md
 └── skills/            # 纳入版本管理的示例构建产物
 ```
@@ -63,7 +65,7 @@ export default defineConfig({
     prefixPlugin({ skills: ['pr-review'], content: [{ file: 'src/partials/notice.md' }] }),
     suffixPlugin({ content: ['Built for {{PROJECT_NAME}}.'] }),
     gitCheck,
-    installDoc(),
+    installDoc({ source: 'https://github.com/u1in/loom/tree/main/examples/demo-repo/skills/{{name}}' }),
   ],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'Loom Demo' }],
 });
@@ -79,7 +81,7 @@ export default defineConfig({
 | metadata 注入 | 两个 Skill 都有 `metadata.loom.injections.category: demo` |
 | 字符串替换 | `release-notes` 正文的 `EXAMPLE_PROJECT` 被替换 |
 | 自定义插件 | `gitCheck` 注册 AST 变换，在末尾追加 `## 使用前检查` |
-| 官方安装文档插件 | 在 `plugins` 中显式注册 `installDoc()`，生成 `INSTALL.md` |
+| 官方安装文档插件 | 生成 `INSTALL.md`；`pr-review` 自己写了 README，产物里被插入一句话安装指令，另外两个没有 README 就跳过 |
 | 无注释标记 | 产物中不存在 `<!-- loom:... -->`；作者自写注释会保留 |
 
 这个示例用显式 `skills` 声明源码目录。pnpm 子包可以用 `skillsPath` 自动发现入口，并用 `exclude` 过滤开发文件。 [Core 配置](../../packages/core/README.md#配置)
@@ -88,10 +90,13 @@ export default defineConfig({
 
 ```text
 skills/pr-review/SKILL.md
+skills/pr-review/README.md
 skills/pr-review/INSTALL.md
 skills/release-notes/SKILL.md
 skills/release-notes/INSTALL.md
 ```
+
+`pr-review/README.md` 来自 `src/skills/pr-review/README.md`，构建时在标题后插入「安装」小节；`budget-demo` 和 `release-notes` 没有 README，插件不会凭空生成。
 
 `pr-review` 的产物结构：
 

@@ -39,7 +39,7 @@ test('build rejects a placeholder and broken anchor in a disposable source', asy
     await mkdir(path.join(root, 'source'));
     await writeFile(
       path.join(root, 'loom.config.mjs'),
-      "export default { skills: [{ name: 'lint-failure', source: 'source' }] };\n",
+      "export default { skills: [{ name: 'lint-failure', source: 'source' }], installDoc: false };\n",
     );
     await writeFile(
       path.join(root, 'source/SKILL.md'),
