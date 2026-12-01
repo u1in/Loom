@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- 安装文档插件生成通用安装流程，并可在已有 README 中插入安装指令；支持配置安装来源及关闭 README 处理。
+
 ## 0.7.0
 
 - 安装文档支持通过 `installDoc.branch` 配置 Skill 发布分支，默认使用 `skill-release`。
