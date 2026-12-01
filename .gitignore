@@ -1,6 +1,7 @@
 node_modules
 dist
 .loom-cache
+.workbuddy
 
 # Personal agent instructions.
 /AGENTS.local.md
