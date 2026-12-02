@@ -10,13 +10,7 @@ pnpm add -D @u1in/loom-core
 
 ## 快速开始
 
-`loom.config.json`：
-
-```json
-{
-  "variables": { "PROJECT_NAME": "MyProject" }
-}
-```
+使用默认配置时，在运行命令的目录里放一份 Skill 源码，即可运行：
 
 ```bash
 npx --yes @u1in/loom-core build
@@ -25,7 +19,7 @@ npx --yes @u1in/loom-core build
 
 本地构建可省略安装来源。需要生成安装文档时，配置 `baseUrl` 或 `installDoc.source`。
 
-将源码保存为与配置同级的 `SKILL.md` 或 `SKILL.source.md`。Loom 以 frontmatter 中的 `name` 命名产物目录，`metadata.version` 必须是合法 SemVer：
+将源码保存为 `SKILL.md` 或 `SKILL.source.md`。Loom 以 frontmatter 中的 `name` 命名产物目录，`metadata.version` 必须是合法 SemVer：
 
 ```markdown
 ---
@@ -37,7 +31,7 @@ metadata:
 
 # PR Review
 
-Inspect the changes in {{PROJECT_NAME}}.
+Inspect the staged changes.
 ```
 
 ## CLI
@@ -64,14 +58,14 @@ loom --help
 
 ## 配置
 
-默认在当前目录按 `loom.config.json`、`loom.config.ts`、`loom.config.mts`、`loom.config.js`、`loom.config.mjs` 的顺序选择第一份配置。用 `--config <path>` 可指定任意受支持的配置文件名，参数相对于当前目录。源码路径、输出目录、`--out` 和其他配置内的相对路径以配置文件所在目录为基准。
+默认在当前目录按 `loom.config.json`、`loom.config.ts`、`loom.config.mts`、`loom.config.js`、`loom.config.mjs` 的顺序选择第一份配置。用 `--config <path>` 可指定任意受支持的配置文件名，参数相对于当前目录。项目根目录取配置文件所在目录，未指定且未找到配置文件时取当前目录并使用默认配置。源码路径、输出目录、`--out` 和其他配置内的相对路径以项目根目录为基准。
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `skills` | | 显式列出非空 `{ name, source, entry? }[]`，`name` 唯一且匹配 `^[a-z0-9][a-z0-9-]*$` |
 | `skillsPath` | | Skill 入口文件路径或 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
-| `output` | | 相对于配置文件所在目录，默认 `.`，产物位于 `<output>/skills/<name>/` |
+| `output` | | 相对于项目根目录，默认 `.`，产物位于 `<output>/skills/<name>/` |
 | `publish` | | `{ branch?, commitMessage? }`，供 `build --publish` 使用 |
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
@@ -86,7 +80,7 @@ loom --help
 
 校验由 zod 完成，根对象与各配置项均为 `strict`——**未知字段直接报错**，配置拼写错误不会静默通过。`defineConfig` 同时支持同步配置、`Promise` 和返回二者的函数（异步配置为实验性能力）。
 
-省略 `skills` 和 `skillsPath` 时，Loom 只检查配置文件所在目录。优先选择 `SKILL.source.md`，缺少该文件时读取 `SKILL.md`，并以 frontmatter 的 `name` 作为 Skill 名。`--config` 指向其他目录时，也按该配置文件所在目录查找。
+省略 `skills` 和 `skillsPath` 时，Loom 只在项目根目录查找入口。优先选择 `SKILL.source.md`，缺少该文件时读取 `SKILL.md`，并以 frontmatter 的 `name` 作为 Skill 名。
 
 `skillsPath` 可以指定单个文件（如 `authoring/review/SKILL.md`）或 glob（如 `packages/*/SKILL.md`）。Loom 从匹配文件的 frontmatter 获取 `name`，以文件所在目录作为源码目录。也可用 `skills` 显式列出多个源码目录，`entry` 省略时读取 `SKILL.md`。配置中引用的 Skill 名必须出现在最终列表中。
 
@@ -94,7 +88,7 @@ loom --help
 
 `exclude` 的 glob 相对于每个 Skill 源码目录。命中的资源会从产物和源码哈希中排除，适合过滤子包的 `package.json` 和 `**/node_modules/**`。Loom 仍会读取入口文件并生成 `SKILL.md`，插件可通过 `onEmitFiles` 生成文件。
 
-入口与配置同级时，Loom 还会跳过配置文件本身、`.git`、`.loom-cache`、`node_modules` 和目录内的构建输出。使用默认输出时，`skills/` 目录用于存放产物。
+入口位于项目根目录时，Loom 会跳过 `.git`、`.loom-cache`、`node_modules`、目录内的构建输出，以及已加载的配置文件。使用默认输出时，`skills/` 目录用于存放产物。
 
 `replacements.flags` 可设置为 `g`、`i`、`gi` 或 `ig`；设置后 `search` 按正则表达式解释。未设置时按普通字符串替换。
 
@@ -240,7 +234,7 @@ await build(config, { skill: 'pr-review' });
 const hashes = await hashFiles('dist');     // { 相对路径: sha256 }
 ```
 
-用 `loadConfig(cwd, configPath)` 加载指定配置文件，`configPath` 相对于 `cwd`。
+用 `loadConfig(cwd, configPath)` 加载指定配置文件，`configPath` 相对于 `cwd`。省略 `configPath` 且 `cwd` 内没有配置文件时，使用默认配置并从 `cwd` 查找入口。
 
 `build(config, options)` 的选项：
 

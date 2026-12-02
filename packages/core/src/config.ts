@@ -172,7 +172,7 @@ const discoverSkills = async (
     throw new Error(
       skillsPath
         ? 'No skills found for skillsPath: ' + skillsPath
-        : 'No skills found. Expected SKILL.source.md or SKILL.md next to the config file',
+        : 'No skills found. Expected SKILL.source.md or SKILL.md in ' + rootDir,
     );
   const selected = skillsPath
     ? entries.sort()
@@ -188,21 +188,24 @@ const discoverSkills = async (
 };
 
 const configExtensions = ['.json', '.ts', '.mts', '.js', '.mjs'];
-const findConfig = async (cwd: string): Promise<string> => {
+const findConfigFile = async (cwd: string, configPath?: string): Promise<string | undefined> => {
+  if (configPath !== undefined) return path.resolve(cwd, configPath);
   for (const ext of configExtensions) {
     const file = path.resolve(cwd, 'loom.config' + ext);
     try {
       await access(file);
       return file;
-    } catch {
-      // Try the next supported configuration extension.
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
-  throw new Error('No loom.config.json, .ts, .mts, .js or .mjs found in ' + cwd);
 };
 
-export const resolveConfigFile = (cwd: string, configPath?: string): Promise<string> =>
-  configPath === undefined ? findConfig(cwd) : Promise.resolve(path.resolve(cwd, configPath));
+export const resolveConfigFile = async (cwd: string, configPath?: string): Promise<string> => {
+  const file = await findConfigFile(cwd, configPath);
+  if (file) return file;
+  throw new Error('No loom.config.json, .ts, .mts, .js or .mjs found in ' + cwd);
+};
 
 let configImportCounter = 0;
 const loadScriptConfig = async (file: string): Promise<LoomConfig> => {
@@ -222,7 +225,17 @@ export const loadConfig = async (
   cwd = process.cwd(),
   configPath?: string,
 ): Promise<LoadedConfig> => {
-  const file = await resolveConfigFile(cwd, configPath);
+  const file = await findConfigFile(cwd, configPath);
+  if (!file) {
+    const rootDir = path.resolve(cwd);
+    const defaults = defineConfig({});
+    return {
+      ...defaults,
+      rootDir,
+      output: defaults.output ?? '.',
+      skills: await discoverSkills(rootDir),
+    };
+  }
   try {
     const extension = path.extname(file);
     if (!configExtensions.includes(extension))

@@ -22,26 +22,17 @@
 - **一份源码，多处复用**：`<import>` 指令把公共 Markdown 原位展开，或随 Skill 打包成按需阅读的引用文件；同一文件多次引用只打包一份。
 - **产物可定制**：变量插值、字符串替换、metadata 注入，加上头尾注入与自定义插件，产物结构由配置决定。
 - **构建即检查**：占位符残留、失效的相对链接与锚点会阻断构建；字节预算和未被引用的文档按配置报告或阻断。
-- **默认注入发布所需内容**：安装文档、环境探测、交互规则和更新检查按开关自动写入产物，`--publish` 再把 `skills/` 快照提交到发布分支。
+- **发布内容自动生成**：配置 `baseUrl` 后自动产出 `INSTALL.md`、更新检查脚本，并把一句话安装指令写进 Skill 的 `README.md`；环境探测和交互规则默认注入每个入口。`--publish` 再把 `skills/` 快照提交到发布分支。
 - **确定性构建**：相同源码、配置与版本，产物逐字节一致，`--check` 和 `--check-determinism` 可直接进 CI。
 - **扩展点清晰**：插件 API 覆盖 AST 变换、metadata、产物发射与诊断，官方插件都在同一套 API 上实现。
 
 ## 快速开始
 
-需要 Node.js 20 或更高版本。以下两种方式任选其一，产物一致。
+需要 Node.js 20 或更高版本。前两步任选一种即可跑通最小示例，产物一致；第 3 步列出全部配置字段，第 4 步把产物发布到 Git 分支。
 
-### 方式一：CLI（零安装）
+### 1. CLI 方式（零安装）
 
-用 `npx` 直接运行，项目不需要安装依赖。
-
-#### 最简版本
-
-在空目录中创建下面两个文件。发布地址可以稍后配置。
-
-`loom.config.json`
-```json
-{}
-```
+用 `npx` 直接运行，项目不需要安装依赖。使用默认配置时，在运行命令的目录里创建 `SKILL.md` 即可。也可以用 `SKILL.source.md`，两个文件都存在时优先读取它。
 
 `SKILL.md`
 ```md
@@ -67,9 +58,34 @@ npx --yes @u1in/loom-core build
 npx skills add ./skills/pr-review
 ```
 
-#### 全部配置版本
+### 2. npm 引入方式
 
-把下面内容存为 `loom.config.json`，可在同一个项目里构建多份 Skill，并启用发布与产物检查。
+安装到项目，用本地 CLI 构建，也可以在自己的脚本里调 API。
+
+```bash
+npm install -D @u1in/loom-core
+npm pkg set scripts.build="loom build"
+```
+
+在项目目录中创建与上例相同的 `SKILL.md`，然后运行：
+
+```bash
+npm run build
+```
+
+需要把构建嵌进自己的脚本时，直接调 API：
+
+```ts
+import { build, loadConfig } from '@u1in/loom-core';
+
+await build(await loadConfig(), { check: true });
+```
+
+`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`、`skipCache`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
+
+### 3. 完整配置
+
+把下面内容存为 `loom.config.json`，两种方式通用：CLI 直接构建，npm 方式把它放在项目根目录后运行 `npm run build`。相比上面的最简示例，它打开了多 Skill 发现、发布、安装文档、内容注入和产物检查。
 
 ```json
 {
@@ -106,106 +122,60 @@ npx --yes @u1in/loom-core build
 
 产物写到 `dist/skills/pr-review/`，含 `SKILL.md`、`INSTALL.md`、改写为绝对地址的链接，以及 `scripts/check-updates.mjs`。跑过一次构建后，`--check` 可用来确认产物是否与源码一致，适合放进 CI。
 
-`skillsPath` 的每个匹配文件算一个 Skill，以文件所在目录为源码目录，产物目录名取 frontmatter 的 `name`。`skillsPath` 与 `skills` 互斥，需要显式指定源码目录和入口时改用列表：
+`skillsPath` 的每个匹配文件算一个 Skill，以文件所在目录为源码目录，产物目录名取 frontmatter 的 `name`。它与 `skills` 互斥，需要显式指定源码目录和入口时改用列表：
 
 ```json
 "skills": [{ "name": "pr-review", "source": "src/pr-review", "entry": "SKILL.source.md" }]
 ```
 
-### 方式二：npm 引入
+`plugins` 里的 `prefix`、`suffix`、`install-doc`、`check-updates` 等是固定的官方插件名，也可以用 `{ "module": "./plugins/review.mjs", "export": "review" }` 引用自定义模块。显式注册的插件优先于自动注册，同名插件不会再自动加一份。改用 `loom.config.ts` 时，同一份字段包进 `defineConfig`，插件可以换成工厂函数（`prefixPlugin()`、`suffixPlugin()`）并注册类型化的 `LoomPlugin` 实例。
 
-安装到项目，用本地 CLI 或程序化 API 构建。
+### 4. 发布到 skill-release 分支
 
-```bash
-npm install -D @u1in/loom-core
-npm pkg set scripts.build="loom build"
-```
+`publish` 是 Loom 的分发通道：它把构建产物提交进一个专门的 Git 分支，安装方拿一个分支地址就能取到全部 Skill，产物不混进源码历史，也不用另外找托管。
 
-#### 最简版本
-
-`loom.config.ts`
-```ts
-import { defineConfig } from '@u1in/loom-core';
-
-export default defineConfig({});
-```
-
-`SKILL.md` 与上面 CLI 最简版本相同，然后运行：
-
-```bash
-npm run build
-```
-
-#### 全部配置版本
-
-TS 配置可以直接引入插件工厂，用类型检查替代手写 JSON 里的插件名。
-
-```ts
-import { defineConfig, type LoomPlugin } from '@u1in/loom-core';
-import { prefixPlugin } from '@u1in/loom-plugin-prefix';
-import { suffixPlugin } from '@u1in/loom-plugin-suffix';
-
-const reviewGuard: LoomPlugin = {
-  name: 'review-guard',
-  priority: 'late',
-  apply: (api) => {
-    api.onArtifact(({ report }) => {
-      report({ code: 'TEAM001', severity: 'warn', file: 'SKILL.md', message: '需要人工复核。' });
-    });
-  },
-};
-
-export default defineConfig({
-  skillsPath: 'src/*/SKILL.source.md',
-  exclude: ['package.json', '**/node_modules/**'],
-  output: 'dist',
-  baseUrl: 'https://raw.githubusercontent.com/you/repo/skill-release/skills/{{name}}/',
-  publish: { branch: 'skill-release', commitMessage: 'chore(release): publish skills' },
-  variables: { PROJECT_NAME: 'MyProject' },
-  installDoc: { branch: 'skill-release', readme: 'README.md' },
-  environment: { skills: ['pr-review'] },
-  interaction: { skills: ['pr-review'] },
-  checkUpdates: { ttlHours: 24, timeoutMs: 3000 },
-  lint: {
-    gate: true,
-    failOn: 'error',
-    budget: { entry: 16384, reference: 15360, total: 47104 },
-    checks: { LOOM103: 'warn' },
-    allowPlaceholder: ['{{sample}}'],
-  },
-  injections: {
-    metadata: [{ skills: ['pr-review'], path: 'category', value: 'review' }],
-  },
-  replacements: [
-    { search: 'TODO', replace: '{{PROJECT_NAME}}', skills: ['pr-review'], files: ['**/*.md'] },
-  ],
-  plugins: [
-    prefixPlugin({ content: ['先确认项目约定。'] }),
-    suffixPlugin({ content: ['完成后汇报结果。'] }),
-    reviewGuard,
-  ],
-});
-```
-
-在 `plugins` 里显式注册官方插件时，Core 不再为同名插件做自动注册，配置以你的实例为准。
-
-需要把构建嵌进自己的脚本时，直接调 API：
-
-```ts
-import { build, loadConfig } from '@u1in/loom-core';
-
-await build(await loadConfig(), { check: true });
-```
-
-`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`、`skipCache`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
-
-## 配置说明
-
-`loom` 在当前目录按 `loom.config.json`、`.ts`、`.mts`、`.js`、`.mjs` 的顺序取第一份配置；用 `--config <path>` 指定其他文件。配置内的相对路径、`--out` 和产物位置都以配置文件所在目录为基准。
+上一个示例里的 `publish` 只有两个字段，都可以省略：
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `skills` / `skillsPath` | 读取配置同级的 `SKILL.source.md`，其次 `SKILL.md` | 二者互斥；`skillsPath` 支持单文件或 glob |
+| `branch` | `skill-release` | 发布分支名，产物快照提交到这里 |
+| `commitMessage` | `chore(release): publish skills` | 发布提交的标题 |
+
+`--publish` 必须读得到配置文件，无配置时的默认配置没有 `publish` 字段，所以第 3 步那份 `loom.config.json` 是发布的前提。提交源码后，在干净的工作区运行：
+
+CLI 方式：
+
+```bash
+npx --yes @u1in/loom-core build --publish
+```
+
+npm 方式：
+
+```bash
+npm pkg set scripts.release="loom build --publish"
+npm run release
+```
+
+脚本别命名成 `publish`，那个名字和 npm 自己的生命周期重名，容易和执行 `npm publish` 混在一起。
+
+一次 `--publish` 会完成四步：
+
+1. 从本地 `HEAD` 拉一个临时 worktree，构建全部 Skill，再用 `--check` 校验一遍，产物对不上就中止；
+2. 只把 `skills/` 快照写进发布提交，源码、配置和 `dist/` 都不进这个分支；
+3. 快照与分支上次一致时直接报 up to date，不产生空提交；否则以旧提交为父节点新建提交，正文记录构建用的源码 SHA；
+4. 更新本地分支并提示推送，推送由你完成：`git push origin skill-release`。
+
+发布的约束：工作区必须干净（未跟踪文件也算）、发布分支不能在任何 worktree 里被检出、`--publish` 不能与 `--skill`、`--out`、`--check`、`--check-determinism` 同时使用。日常 `loom build` 在配置了 `publish` 时会顺便提示这条命令。
+
+发布后记得让 `baseUrl` 指向这个分支上的 `skills/<name>/`，安装指令和文档链接才会落到实际产物上。
+
+## 配置说明
+
+`loom` 在当前目录按 `loom.config.json`、`.ts`、`.mts`、`.js`、`.mjs` 的顺序取第一份配置。用 `--config <path>` 可以指定配置文件。项目根目录取配置文件所在目录，未指定且未找到配置文件时取当前目录并使用默认配置。配置内的相对路径、`--out` 和产物位置都以项目根目录为基准。
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `skills` / `skillsPath` | 读取项目根目录的 `SKILL.source.md`，其次 `SKILL.md` | 二者互斥；`skillsPath` 支持单文件或 glob |
 | `output` | `.` | 产物位于 `<output>/skills/<name>/` |
 | `exclude` | 空 | 复制资源时排除的 glob，相对于每个 Skill 源码目录 |
 | `baseUrl` | 无 | 发布地址；设置后改写产物中的相对链接，并作为安装来源与更新检查来源 |
@@ -232,7 +202,7 @@ await build(await loadConfig(), { check: true });
 | `checkUpdates` | 仅在配置了 `baseUrl` 时开启，写入 `scripts/check-updates.mjs` 与执行前提示 | `"checkUpdates": false` |
 | `lint` | 写盘前检查产物：`LOOM101` 占位符残留、`LOOM104` 链接失效始终阻断 | `"lint": false` |
 
-本地构建可省略安装来源。准备发布时，可以配置 GitHub 或 GitLab 的原文地址作为 `baseUrl`，也可直接设置 `installDoc.source`。
+`installDoc` 和 `checkUpdates` 都依赖发布地址：没有 `baseUrl` 时两者整体跳过，既不生成 `INSTALL.md`，也不写更新检查脚本，构建照常成功。准备发布时把 GitHub 或 GitLab 的 raw 地址配成 `baseUrl`，或用 `installDoc.source` 直接给出安装链接。
 
 `environment` 和 `interaction` 会占掉入口约 5.4 KB，声明入口字节预算时要把它算进去。注入顺序固定为交互规则、环境探测、作者内容，再往后是更新检查提示。
 
@@ -243,7 +213,7 @@ await build(await loadConfig(), { check: true });
 | `loom build` | 构建全部 Skill |
 | `loom build --config ./build.json` | 使用指定的配置文件 |
 | `loom build --skill pr-review` | 只构建指定 Skill |
-| `loom build --out ./dist` | 输出到配置文件所在目录的 `dist/skills/` |
+| `loom build --out ./dist` | 输出到项目根目录的 `dist/skills/` |
 | `loom build --check` | 不写盘，比较现有产物与当前源码 |
 | `loom build --check-determinism` | 连续构建两次并比较产物哈希 |
 | `loom build --publish` | 构建并校验，再把 `skills/` 快照提交到本地 Git 分支 |
@@ -272,6 +242,7 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 ## 注意事项
 
 - **`baseUrl` 是发布后的目录地址**：用 `--publish` 时快照只有 `skills/`，写 `.../skills/{{name}}/`；直接发布 `dist` 目录则写 `.../dist/skills/{{name}}/`。写错不会报错，但安装指令和文档链接会指向 404。
+- **安装来源只能从 GitHub / GitLab 的 raw 地址推导**：自定义域名或自建 Git 服务的 `baseUrl` 推导不出安装链接，构建会报错并提示配置 `installDoc.source`。想彻底不生成安装文档就设 `"installDoc": false`。
 - **占位符残留会阻断构建**：未定义的 `{{VAR}}` 只告警并原样保留，但最终产物里剩余的占位符会触发 `LOOM101`。
 - **`--publish` 要求干净工作区**：从本地 `HEAD` 构建，发布分支需处于未检出状态，且不能与 `--skill`、`--out`、`--check`、`--check-determinism` 同时使用。
 - **源码目录会被整个复制**：与入口同级、未命中 `exclude` 的文件（`README.md`、`package.json`、脚本等）都会进产物。把 `SKILL.md` 放进独立目录，或用 `exclude` 过滤掉开发文件。

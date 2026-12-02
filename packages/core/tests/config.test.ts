@@ -22,10 +22,11 @@ describe('configuration', () => {
       expect(config.output).toBe('.');
     }
   });
-  it('prefers the source entry next to the config and builds without copying workspace files', async () => {
+  it.each([true, false])('builds the conventional entry (with config: %s)', async (withConfig) => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
     roots.push(root);
-    await writeFile(path.join(root, 'loom.config.json'), '{"installDoc":false}');
+    const configFile = path.join(root, 'loom.config.json');
+    if (withConfig) await writeFile(configFile, '{}');
     for (const [entry, title] of [
       ['SKILL.source.md', 'Preferred'],
       ['SKILL.md', 'Fallback'],
@@ -41,6 +42,8 @@ describe('configuration', () => {
       await writeFile(location, 'Example');
     }
     const config = await loadConfig(root);
+    expect(config.rootDir).toBe(root);
+    expect(config.configFile).toBe(withConfig ? configFile : undefined);
     expect(config.skills).toEqual([{ name: 'alpha', source: '.', entry: 'SKILL.source.md' }]);
     const output = path.join(root, 'skills', 'alpha');
     await build(config);
@@ -77,7 +80,7 @@ describe('configuration', () => {
     await mkdir(source, { recursive: true });
     await writeFile(path.join(source, 'SKILL.source.md'), '# Skill');
     await expect(loadConfig(root)).rejects.toThrow(
-      'Expected SKILL.source.md or SKILL.md next to the config file',
+      'Expected SKILL.source.md or SKILL.md in ' + root,
     );
     await writeFile(path.join(root, 'SKILL.source.md'), '---\nname: 42\n---\n\n# Skill\n');
     await writeFile(path.join(root, 'SKILL.md'), '---\nname: demo\n---\n\n# Skill\n');
@@ -183,7 +186,10 @@ describe('configuration', () => {
   it('reports invalid files and plugin shapes with useful context', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
     roots.push(root);
-    await expect(loadConfig(root)).rejects.toThrow('No loom.config');
+    await expect(loadConfig(root)).rejects.toThrow(
+      'Expected SKILL.source.md or SKILL.md in ' + root,
+    );
+    await expect(loadConfig(root, 'missing.json')).rejects.toThrow(/missing\.json.*ENOENT/);
     await writeFile(path.join(root, 'loom.config.ts'), 'export default {version: 1};');
     await expect(loadConfig(root)).rejects.toThrow(
       /Failed to load config[\s\S]*Unrecognized key.*version/,
