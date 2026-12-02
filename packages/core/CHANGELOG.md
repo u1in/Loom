@@ -1,5 +1,20 @@
 # @u1in/loom-core
 
+## 0.8.0
+
+### Minor Changes
+
+- 445b2b5: 新增两个默认关闭的内容插件：`environment` 在每个 Skill 入口插入环境探测指引（系统、发行版、shell、路径根），`interaction` 插入交互规则（何时必须问、提问后阻塞到拿到答复）。两者都由 Core 自动注册、按插件名去重，也可单独安装 [@u1in/loom-plugin-environment](../packages/plugin-environment/README.md) 与 [@u1in/loom-plugin-interaction](../packages/plugin-interaction/README.md) 显式注册。
+
+  `@u1in/loom-plugin-prefix` 导出 `PrefixPluginAPI`：派生插件在公开类型里需要命名这个接口，否则生成声明文件时会报 TS4023。
+
+- 21d5bce: 插件可以用 `priority` 声明执行档位，取 `early`、`normal`、`late`，省略为 `normal`。内置插件恒排在自定义插件之前，同档按 `plugins` 数组顺序执行；`installDoc()` 显式注册时声明为 `early`。新增的 `@u1in/loom-plugin-check-updates` 固定 `early`，让提示语排在其它插件注入的公共指引之后。
+
+### Patch Changes
+
+- Updated dependencies [21d5bce]
+  - @u1in/loom-plugin-install-doc@0.3.1
+
 ## 0.7.1
 
 ### Patch Changes
