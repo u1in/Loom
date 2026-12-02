@@ -1,5 +1,11 @@
 # @u1in/loom-core
 
+## 0.14.0
+
+### Minor Changes
+
+- 8b8a796: 没有配置文件时，`loom build` 和 `loadConfig()` 可直接从当前目录读取 `SKILL.source.md` 或 `SKILL.md`，并使用默认配置构建。
+
 ## 0.13.1
 
 ### Patch Changes

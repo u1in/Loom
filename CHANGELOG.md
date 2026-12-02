@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- `loom build` 支持无配置构建。Loom 从当前目录读取 `SKILL.source.md`，其次选择 `SKILL.md`，使用默认配置生成 `skills/<name>/`。
+
 ## 0.13.1
 
 - 缺少 `baseUrl` 和安装来源时静默跳过安装文档生成，最简配置可以使用空对象。
