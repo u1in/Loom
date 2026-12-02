@@ -32,7 +32,7 @@ import type {
   Transform,
   TransformContext,
 } from './types';
-import { validatePlugins } from './plugin';
+import { orderPlugins, validatePlugins } from './plugin';
 import { INSTALL_DOC_PLUGIN_NAME, installDoc } from '@u1in/loom-plugin-install-doc';
 import { parseSkillDocument, processor } from './markdown';
 import { expandImports, isImportLink, rebaseImportLinks } from './imports';
@@ -212,7 +212,7 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
     builtinPlugins.push(installDoc(installOptions === true ? undefined : installOptions));
   if (config.lint !== false && !plugins.some((plugin) => plugin.name === LOOM_CHECKS_PLUGIN_NAME))
     builtinPlugins.push(loomChecks(lintConfig));
-  for (const plugin of [...builtinPlugins, ...plugins])
+  for (const plugin of orderPlugins(builtinPlugins, plugins))
     try {
       await plugin.apply(apiFor(plugin));
     } catch (e) {

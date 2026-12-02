@@ -98,7 +98,14 @@ export interface PluginAPI {
   onSkillEnd(fn: (ctx: SkillContext) => void | Promise<void>): void;
   onBuildEnd(fn: (ctx: BuildContext) => void | Promise<void>): void;
 }
+/** 插件执行档位：`early` 先执行，`late` 后执行，默认 `normal`。 */
+export type PluginPriority = 'early' | 'normal' | 'late';
 export interface LoomPlugin {
   name: string;
+  /**
+   * 执行档位，省略时按 `normal`。同档按 `plugins` 数组顺序决定先后，
+   * 内置插件（安装文档、产物检查）恒排在自定义插件之前，与档位无关。
+   */
+  priority?: PluginPriority;
   apply(api: PluginAPI): void | Promise<void>;
 }

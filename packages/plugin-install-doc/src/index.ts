@@ -69,6 +69,7 @@ export const installDoc = (input: InstallDocOptions = {}) => {
 
   return {
     name: INSTALL_DOC_PLUGIN_NAME,
+    priority: 'early' as const,
     apply: (api: InstallDocPluginAPI) => {
       const { config, logger, variables } = api.ctx;
       const entries = new Map(config.skills.map((skill) => [skill.name, skill.entry]));

@@ -120,13 +120,13 @@ export default defineConfig({
 ```text
 loadConfig（加载配置、发现入口并验证 Skill 列表）
   → validatePlugins
-  → 注册内置插件与配置中显式声明的插件 → 逐个 await plugin.apply(api)
+  → 注册内置插件与配置中显式声明的插件 → 按档位排序 → 逐个 await plugin.apply(api)
   → onBuildStart
   → for each skill:
       读取入口文件（\r\n / \r 规范化为 \n）→ 解析 AST + frontmatter
       校验 name 与 metadata.version
       onSkillStart
-      [transforms，before-replace，按注册顺序]
+      [transforms，before-replace，按档位与数组顺序]
       原位展开 import 指令，收集按需引用
       applyReplacements（含变量插值）
       [transforms，after-replace]
@@ -191,6 +191,7 @@ import type { LoomPlugin } from '@u1in/loom-core';
 
 const plugin: LoomPlugin = {
   name: 'my-plugin',
+  priority: 'early',                                            // 省略时为 normal
   apply: (api) => {
     api.addTransform((tree, ctx) => tree);                      // 默认 before-replace
     api.addTransform((tree) => tree, { phase: 'after-replace' });
@@ -212,11 +213,29 @@ const plugin: LoomPlugin = {
 - 变换应为纯函数，除 `ctx.env` 的环境快照外不读取其他外部状态。
 - 第三方插件无沙箱，运行在本机进程内。
 
+### 插件顺序
+
+`priority` 取 `early`、`normal`、`late` 三档，省略为 `normal`。排序只决定 `apply()` 的先后，各钩子仍按注册顺序串行，所以它等价于「所有钩子数组里的先后」。
+
+| 规则 | 说明 |
+| --- | --- |
+| 内置优先 | 安装文档与产物检查两个内置插件恒排在自定义插件之前，与档位无关；要换掉它们得显式注册同名插件。 |
+| 档位表意图 | `early` 先、`late` 后。别用档位表达「我比某个插件更早」这种点对点关系。 |
+| 同档看数组 | 同一档内按 `plugins` 数组顺序执行，这是唯一的微调手段。 |
+| 注入最先 | `injections.metadata` 的变换在插件之前就位，不受档位影响。 |
+
+插入位置有两条不同的机制，混用时顺序会出乎意料：
+
+- **`prefixPlugin()` 及其派生插件共享一个插入游标**，按执行顺序向后追加：先执行的排在文档前面，后执行的紧接其后。
+- **直接调用 `addTransform` 把段落插到首个标题后的插件不受游标约束**，它会占住游标起点、把已有内容整体推下去。
+
+`<import>` 展开的公共指引在 `before-replace` 变换之后才展开，且展开位置在首个标题附近，因此无法靠档位让内容排到导入段落之后；需要这个顺序时，把公共指引写成插件注入而不是 `import`。
+
 `TransformContext` 提供 `skillName`、`version`、`variables`、`config`、`logger` 和 `interpolate(text)`；`SkillContext` 的 `tree` / `metadata` 是实时 getter，指向当前构建状态。`EmitContext` 提供完成 metadata transform 后的 `metadata`、插值后的 `baseUrl`、`interpolate(text)` 和 `hasOutputFile(path)`。
 
 ### 插件类型与分发
 
-`@u1in/loom-core` 和 `@u1in/loom-core/plugin` 导出 `LoomPlugin`、`PluginAPI`、`Transform`、`MetadataTransform`、`BuildContext`、`TransformContext`、`SkillContext`、`EmitContext` 与 `BuildEnv`。钩子可异步执行，按注册顺序串行调用。
+`@u1in/loom-core` 和 `@u1in/loom-core/plugin` 导出 `LoomPlugin`、`PluginPriority`、`PluginAPI`、`Transform`、`MetadataTransform`、`BuildContext`、`TransformContext`、`SkillContext`、`EmitContext` 与 `BuildEnv`。钩子可异步执行，按注册顺序串行调用。
 
 独立插件可以只声明它所需的结构化插件接口。若直接导入 Core，则用兼容版本范围声明 `peerDependencies`，并在 workspace 中声明 Core 开发依赖。可通过核心的 `build()` 在临时项目里测试插件。 [自定义插件示例](../../examples/demo-repo/README.md)
 
@@ -227,6 +246,7 @@ const plugin: LoomPlugin = {
 | 找不到配置文件 | 失败，退出码 1 |
 | 配置加载或校验失败 | 失败，错误含文件路径 / 字段路径 |
 | 插件形状非法 | `validatePlugins` 抛错 |
+| 插件 `priority` 不是 `early` / `normal` / `late` | `validatePlugins` 抛错，提示可选值与插件名 |
 | 插件 `apply` / transform / 钩子抛错 | 失败，错误含插件名、Skill 名与阶段 |
 | 插件修改保留字段 | 失败，提示被修改字段 |
 | `metadata.version` 非法 | 失败 |
