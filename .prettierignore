@@ -9,5 +9,8 @@ Loom 0-1 开发文档.md
 **/README.md
 /examples/demo-repo/skills
 
+# Brand assets are hand-authored SVG.
+/brand
+
 # Fixture inputs include significant line numbers and bytes.
 /packages/lint/tests/fixtures/**/input

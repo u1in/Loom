@@ -1,6 +1,6 @@
 # @u1in/loom-plugin-suffix
 
-按声明顺序在 Skill 入口末尾注入 Markdown。可以按 Skill 限定作用范围。
+按 `content` 的声明顺序，把 Markdown 追加到 Skill 入口末尾。可以按 Skill 限定作用范围；与 `@u1in/loom-plugin-prefix` 不同，这里不提供 `headingShift`，标题层级按原样保留。
 
 ```ts
 import { defineConfig } from '@u1in/loom-core';

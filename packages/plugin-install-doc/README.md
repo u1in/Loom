@@ -1,11 +1,11 @@
 # @u1in/loom-plugin-install-doc
 
-Loom 的官方安装文档插件。它生成 `INSTALL.md`，并在作者已经写好的 `README.md` 头部插入一句话安装指令：
+Loom 的官方安装文档插件。它生成 `INSTALL.md`，并在作者已经写好的 `README.md` 里插入一句话安装指令：
 
 - `INSTALL.md`：通用安装流程。覆盖目录结构、交给 harness 的几条路径和确认清单，点名 Claude Code、Codex、Cursor、WorkBuddy 这类常见工具，但**不写死路径和命令**——查不到的信息让 harness 自己查文档，避免写出过时的安装步骤。
 - `README.md`：只在 Skill 源码里已有 README 时处理。在首个标题之后插入「安装」小节，一句话指令包在语言标注为 `text` 的代码块里，方便直接复制给 harness，下面一行指向 `INSTALL.md`。原有正文一个字不动；没有 README 就跳过，不替作者凭空造一个。
 
-使用 Loom Core 0.5 时，`installDoc: true` 或省略该配置均会自动启用插件。要将插件显式加入 `plugins`，先安装：
+在 Loom 中，`installDoc: true` 或省略该配置都会自动注册本插件；在 `plugins` 里显式注册时以你的配置为准。要显式注册，先安装：
 
 ```bash
 pnpm add -D @u1in/loom-plugin-install-doc
@@ -16,6 +16,7 @@ import { defineConfig } from '@u1in/loom-core';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 
 export default defineConfig({
+  baseUrl: 'https://raw.githubusercontent.com/you/repo/main/skills/{{name}}/',
   plugins: [installDoc({ branch: 'publish/skills' })],
 });
 ```

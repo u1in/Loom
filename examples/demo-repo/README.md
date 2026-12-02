@@ -12,14 +12,18 @@ pnpm --filter demo-repo test    # 确定性与产物诊断
 ```text
 demo-repo/
 ├── loom.config.ts
+├── artifact-check.ts
 ├── src/
 │   ├── partials/notice.md
 │   └── skills/
 │       ├── budget-demo/
+│       │   ├── SKILL.md
+│       │   └── references/
 │       ├── pr-review/
 │       │   ├── README.md
 │       │   └── SKILL.md
 │       └── release-notes/SKILL.md
+├── tests/
 └── skills/            # 纳入版本管理的示例构建产物
 ```
 
@@ -35,6 +39,7 @@ import { prefixPlugin } from '@u1in/loom-plugin-prefix';
 import { suffixPlugin } from '@u1in/loom-plugin-suffix';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 import type { LoomPlugin } from '@u1in/loom-core';
+import { artifactCheck } from './artifact-check';
 
 const gitCheck: LoomPlugin = {
   name: 'demo-git-check',
@@ -56,16 +61,21 @@ export default defineConfig({
   skills: [
     { name: 'pr-review', source: 'src/skills/pr-review' },
     { name: 'release-notes', source: 'src/skills/release-notes' },
+    { name: 'budget-demo', source: 'src/skills/budget-demo' },
   ],
   variables: { PROJECT_NAME: 'Loom Demo' },
   injections: {
     metadata: [{ path: 'category', value: 'demo' }],
   },
   plugins: [
-    prefixPlugin({ skills: ['pr-review'], content: [{ file: 'src/partials/notice.md' }] }),
+    prefixPlugin({
+      skills: ['pr-review', 'budget-demo'],
+      content: [{ file: 'src/partials/notice.md' }],
+    }),
     suffixPlugin({ content: ['Built for {{PROJECT_NAME}}.'] }),
     gitCheck,
     installDoc({ source: 'https://github.com/u1in/loom/tree/main/examples/demo-repo/skills/{{name}}' }),
+    artifactCheck,
   ],
   replacements: [{ search: 'EXAMPLE_PROJECT', replace: 'Loom Demo' }],
 });
@@ -74,17 +84,18 @@ export default defineConfig({
 | 能力 | 观察点 |
 |---|---|
 | 版本注入 | 产物 `metadata.version` 与源码一致（`1.0.0` / `0.1.0`） |
-| 公共说明 | `pr-review` 标题后是 `This skill belongs to Loom Demo.` |
+| 公共说明 | `pr-review` 和 `budget-demo` 的标题后是 `This skill belongs to Loom Demo.` |
 | 公共说明范围 | `prefixPlugin()` 的 `skills` 指定启用公共说明的 Skill，`release-notes` 不在范围内 |
 | 变量插值 | 公共说明、正文里的 `{{PROJECT_NAME}}` 都变成 `Loom Demo` |
 | 文本注入 | `suffixPlugin()` 向末尾插入 `Built for Loom Demo.` |
-| metadata 注入 | 两个 Skill 都有 `metadata.loom.injections.category: demo` |
+| metadata 注入 | 三个 Skill 都有 `metadata.loom.injections.category: demo` |
 | 字符串替换 | `release-notes` 正文的 `EXAMPLE_PROJECT` 被替换 |
 | 自定义插件 | `gitCheck` 注册 AST 变换，在末尾追加 `## 使用前检查` |
+| 产物检查钩子 | `artifactCheck` 通过 `onArtifact` 读取最终文件快照并报告 `DEMO001`（本示例不出现小写 `readme.md`，所以不触发） |
 | 官方安装文档插件 | 生成 `INSTALL.md`；`pr-review` 自己写了 README，产物里被插入一句话安装指令，另外两个没有 README 就跳过 |
 | 无注释标记 | 产物中不存在 `<!-- loom:... -->`；作者自写注释会保留 |
 
-这个示例用显式 `skills` 声明源码目录。pnpm 子包可以用 `skillsPath` 自动发现入口，并用 `exclude` 过滤开发文件。 [Core 配置](../../packages/core/README.md#配置)
+这个示例用显式 `skills` 声明源码目录。pnpm 子包可以用 `skillsPath` 自动发现入口，并用 `exclude` 过滤开发文件，详见 [Core 配置](../../packages/core/README.md#配置)。
 
 ## 预期产物
 
@@ -94,6 +105,10 @@ skills/pr-review/README.md
 skills/pr-review/INSTALL.md
 skills/release-notes/SKILL.md
 skills/release-notes/INSTALL.md
+skills/budget-demo/SKILL.md
+skills/budget-demo/INSTALL.md
+skills/budget-demo/references/draft.md
+skills/budget-demo/references/linked.md
 ```
 
 `pr-review/README.md` 来自 `src/skills/pr-review/README.md`，构建时在标题后插入「安装」小节；`budget-demo` 和 `release-notes` 没有 README，插件不会凭空生成。

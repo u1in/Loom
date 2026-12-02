@@ -16,15 +16,18 @@ import { defineConfig } from '@u1in/loom-core';
 
 export default defineConfig({
   variables: { PROJECT_NAME: 'MyProject' },
+  installDoc: false,
 });
 ```
 
 ```bash
 npx loom build
-# ✔ pr-review@1.0.0 → skills/pr-review
+# ✔ pr-review@1.0.0 → /path/to/project/skills/pr-review
 ```
 
-将源码放到 `src/skills/pr-review/SKILL.source.md`。frontmatter 中的 `name` 必须与目录名一致，`metadata.version` 必须是合法 SemVer：
+`installDoc: false` 关掉了安装文档生成：省略该字段时 Loom 会尝试产出 `INSTALL.md`，而这一步要求能从 `baseUrl` 推导或显式配置 `installDoc.source`，否则构建直接报错。
+
+将源码放到 `src/skills/pr-review/SKILL.source.md`。frontmatter 中的 `name` 必须与配置的 Skill 名一致（按目录约定发现时即目录名），`metadata.version` 必须是合法 SemVer：
 
 ```markdown
 ---
@@ -69,6 +72,7 @@ loom --help
 | `skillsPath` | | 匹配 Skill 入口文件的 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
 | `output` | | 输出目录，默认 `.`，产物位于 `skills/` |
+| `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
 | `injections.metadata` | | `{ skills?, path, value }[]`，`value` 必须可 JSON 序列化 |
@@ -94,6 +98,7 @@ import { defineConfig } from '@u1in/loom-core';
 import { installDoc } from '@u1in/loom-plugin-install-doc';
 
 export default defineConfig({
+  baseUrl: 'https://raw.githubusercontent.com/you/repo/main/skills/{{name}}/',
   plugins: [installDoc({ branch: 'publish/skills' })],
 });
 ```
@@ -129,7 +134,8 @@ loadConfig（加载配置、发现入口并验证 Skill 列表）
       YAML 回写（lineWidth: 0，sortMapEntries: false）→ 序列化 Markdown
       复制资源文件及按需引用（文本执行替换，二进制直接复制，保留权限位）
       onEmitFiles（默认安装文档插件在此发射 INSTALL.md）
-      Markdown 链接补全与相对链接校验
+      baseUrl 链接补全
+      onArtifact 与产物检查（LOOM101–104，阻断性诊断在此中断构建）
       --check 比较哈希 / 否则写入 .<name>.tmp 后整体替换
       onSkillEnd
   → onBuildEnd
@@ -224,6 +230,7 @@ const plugin: LoomPlugin = {
 | 插件 `apply` / transform / 钩子抛错 | 失败，错误含插件名、Skill 名与阶段 |
 | 插件修改保留字段 | 失败，提示被修改字段 |
 | `metadata.version` 非法 | 失败 |
+| 推导不出安装来源且没有 `installDoc.source` | 失败，提示配置 `source` 或关闭 `installDoc` |
 | 产物 Markdown 相对链接断开 | 失败，报出文件与链接 |
 | 源码变化但版本未变 | **仅告警**，退出码仍为 0 |
 | 未定义变量 | 仅告警，占位符原样保留 |
@@ -320,6 +327,6 @@ lint: {
 },
 ```
 
-预算按最终 Markdown 的字节数计算，缺省档位不检查。Skill frontmatter 中的 `metadata.loom.budget` 可按档位覆盖全局预算。默认 `gate: false`，`gate: true` 时达到 `failOn` 的诊断会失败。官方 `LOOM101` 和 `LOOM104` 始终以 error 阻断构建。用 `<!-- loom-lint-ignore LOOM101 -->` 可豁免紧随的一行。
+预算按最终 Markdown 的字节数计算，未声明的档位不检查；`reference` 档位只看最大的那份引用文档，`total` 累计所有 Markdown 文件。Skill frontmatter 中的 `metadata.loom.budget` 可按档位覆盖全局预算。默认 `gate: false`，`gate: true` 时达到 `failOn` 的诊断会失败。官方 `LOOM101` 和 `LOOM104` 始终以 error 阻断构建。用 `<!-- loom-lint-ignore LOOM101 -->` 可豁免紧随的一行。
 
 `lint: false` 可取消自动注册，显式注册同名插件 `loom:checks` 可以接管。自定义插件可用 `api.onArtifact(({ files, report }) => { … })` 读取最终文件快照并报告结构化诊断。`api.report()` 也能在其他生命周期中报告诊断。插件报告使用项目的 `gate` 和 `failOn`。调用 `build()` 时可用 `onDiagnostics` 收集排序后的结构化结果。[诊断码与 API](../lint/README.md)
