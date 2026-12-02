@@ -73,7 +73,7 @@ loom --help
 | `skillsPath` | | Skill 入口文件路径或 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
 | `output` | | 相对于配置文件所在目录，默认 `.`，产物位于 `<output>/skills/<name>/` |
-| `publish` | | `{ remote?, sourceBranch?, branch?, commitMessage? }`，供 `build --publish` 使用 |
+| `publish` | | `{ branch?, commitMessage? }`，供 `build --publish` 使用 |
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
@@ -122,19 +122,21 @@ loom --help
 
 ## 发布到 Git 分支
 
-设置 `publish` 后，可以用 `loom build --publish` 发布。空对象采用默认值 `remote: 'origin'`、`sourceBranch: 'main'`、`branch: 'skill-release'`。
+设置 `publish` 后，可以用 `loom build --publish` 创建本地发布提交。默认分支为 `skill-release`。
 
 ```json
 {
   "skillsPath": "src/*/SKILL.source.md",
   "baseUrl": "https://raw.githubusercontent.com/example/project/skill-release/skills/{{name}}/",
-  "publish": { "remote": "origin", "sourceBranch": "main", "branch": "skill-release" }
+  "publish": { "branch": "skill-release", "commitMessage": "chore(release): publish skills" }
 }
 ```
 
-运行前提交改动并将源码推送到指定远端源码分支。发布要求工作区干净，`HEAD` 与该远端分支一致，且 Git 有目标分支的推送权限。可用 `--config` 指定仓库内已提交的配置。构建只使用临时 worktree 中的源码，项目自定义插件所需的模块和依赖也必须能从该检出中解析。
+运行前提交改动，确保工作区干净。Loom 从本地 `HEAD` 构建。可用 `--config` 指定仓库内已提交的配置。构建只使用临时 worktree 中的源码，项目自定义插件所需的模块和依赖也必须能从该检出中解析。发布分支需要处于未检出状态。
 
-Loom 在临时目录构建全部 Skill 并运行产物比对，在发布提交中记录源码 SHA。提交标题默认是 `chore(release): publish skills`，可通过 `publish.commitMessage` 设置。快照只包含新产物的 `skills/`，已移除的 Skill 会随快照更新。产物相同则直接结束，首次发布会创建目标分支。推送保留已有发布历史。
+Loom 在临时目录构建全部 Skill 并运行产物比对，在发布提交中记录源码 SHA。提交标题默认是 `chore(release): publish skills`，可通过 `publish.commitMessage` 设置。快照只包含新产物的 `skills/`，已移除的 Skill 会随快照更新。产物相同则复用现有提交，首次发布会创建本地分支。如果远端已有发布历史，请在发布前将本地发布分支同步到目标远端。
+
+成功后，Loom 会提示你把本地发布分支推送到所选远端。配置过 `publish` 的常规完整构建也会提示如何创建和推送发布提交。
 
 `--publish` 与 `--skill`、`--out`、`--check`、`--check-determinism` 互斥。发布使用独立输出目录，当前分支和本地产物目录由日常构建维护。`baseUrl` 仍用于生成安装地址，需要指向对应发布位置。
 

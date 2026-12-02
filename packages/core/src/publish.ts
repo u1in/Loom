@@ -25,6 +25,12 @@ const projectRelativePath = (root: string, file: string): string => {
   return relative;
 };
 
+const ensureBranchAvailable = (root: string, ref: string, branch: string): void => {
+  const worktrees = git(root, ['worktree', 'list', '--porcelain']).split(/\r?\n/);
+  if (worktrees.includes('branch ' + ref))
+    throw new Error('Publish branch is checked out in a worktree: ' + branch);
+};
+
 export const publishSkills = async (cwd: string, configPath?: string): Promise<void> => {
   const root = await realpath(git(cwd, ['rev-parse', '--show-toplevel']));
   const source = git(root, ['rev-parse', 'HEAD']);
@@ -49,32 +55,15 @@ export const publishSkills = async (cwd: string, configPath?: string): Promise<v
       const config = await loadConfig(checkout, configFile);
       if (!config.publish) throw new Error('Set publish in the Loom config before using --publish');
 
-      const {
-        remote = 'origin',
-        sourceBranch = 'main',
-        branch = 'skill-release',
-        commitMessage = 'chore(release): publish skills',
-      } = config.publish;
-      if (!git(root, ['remote']).split('\n').includes(remote))
-        throw new Error('Unknown Git remote: ' + remote);
-      const sourceRef = 'refs/heads/' + sourceBranch;
+      const { branch = 'skill-release', commitMessage = 'chore(release): publish skills' } =
+        config.publish;
       const releaseRef = 'refs/heads/' + branch;
-      if (sourceRef === releaseRef)
-        throw new Error('Publish branch must differ from the source branch');
-      git(root, ['check-ref-format', sourceRef]);
       git(root, ['check-ref-format', releaseRef]);
-      const refs = new Map(
-        git(root, ['ls-remote', '--refs', '--', remote, sourceRef, releaseRef])
-          .split('\n')
-          .map((line) => line.split('\t'))
-          .map(([sha, ref]) => [ref, sha]),
-      );
-      if (refs.get(sourceRef) !== source)
-        throw new Error(
-          'Sync HEAD with ' + remote + '/' + sourceBranch + ' before publishing skills',
-        );
-      const parent = refs.get(releaseRef);
-      if (parent) git(root, ['fetch', '--quiet', '--no-tags', '--', remote, parent]);
+      ensureBranchAvailable(root, releaseRef, branch);
+      const parent = git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)', releaseRef])
+        .split('\n')
+        .map((line) => line.split('\0'))
+        .find(([ref]) => ref === releaseRef)?.[1];
 
       const output = path.join(temp, 'output');
       await build(config, { out: output, skipCache: true });
@@ -90,19 +79,21 @@ export const publishSkills = async (cwd: string, configPath?: string): Promise<v
       const tree = git(output, ['write-tree'], snapshotEnv);
       if (parent && tree === git(root, ['rev-parse', parent + '^{tree}'])) {
         console.log('Published skills are already up to date');
-        return;
+      } else {
+        const commit = git(root, [
+          'commit-tree',
+          tree,
+          ...(parent ? ['-p', parent] : []),
+          '-m',
+          commitMessage,
+          '-m',
+          'Build source: ' + source,
+        ]);
+        ensureBranchAvailable(root, releaseRef, branch);
+        git(root, ['update-ref', '-m', commitMessage, releaseRef, commit, parent ?? '']);
+        console.log('Committed skills to local branch ' + branch + ' at ' + commit);
       }
-      const commit = git(root, [
-        'commit-tree',
-        tree,
-        ...(parent ? ['-p', parent] : []),
-        '-m',
-        commitMessage,
-        '-m',
-        'Build source: ' + source,
-      ]);
-      git(root, ['push', '--', remote, commit + ':' + releaseRef]);
-      console.log('Published skills to ' + remote + '/' + branch + ' at ' + commit);
+      console.log('Push the local branch ' + branch + ' to your Git remote when ready.');
     } finally {
       process.chdir(originalCwd);
       git(root, ['worktree', 'remove', '--force', checkout]);

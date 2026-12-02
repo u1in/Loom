@@ -37,8 +37,6 @@ const schema = z
     output: z.string().min(1).default('.'),
     publish: z
       .object({
-        remote: z.string().min(1).optional(),
-        sourceBranch: z.string().min(1).optional(),
         branch: z.string().min(1).optional(),
         commitMessage: z.string().trim().min(1).optional(),
       })

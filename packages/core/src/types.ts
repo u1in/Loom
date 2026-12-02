@@ -14,7 +14,7 @@ export interface LoomConfig {
   skillsPath?: string;
   exclude?: string[];
   output?: string;
-  publish?: { remote?: string; sourceBranch?: string; branch?: string; commitMessage?: string };
+  publish?: { branch?: string; commitMessage?: string };
   baseUrl?: string;
   variables?: Record<string, string>;
   installDoc?: boolean | InstallDocOptions;

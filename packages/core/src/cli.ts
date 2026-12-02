@@ -12,7 +12,7 @@ cli
   .option('--out <dir>', 'Override output directory')
   .option('--check', 'Check existing output')
   .option('--check-determinism', 'Build twice and compare output')
-  .option('--publish', 'Build and publish the complete skills snapshot to Git')
+  .option('--publish', 'Build and commit the complete skills snapshot to a local Git branch')
   .action(async ({ config, publish, ...options }) => {
     try {
       if (publish) {
@@ -29,7 +29,14 @@ cli
         return;
       }
       const reloadConfig = () => loadConfig(process.cwd(), config);
-      await build(await reloadConfig(), { ...options, reloadConfig });
+      const loaded = await reloadConfig();
+      await build(loaded, { ...options, reloadConfig });
+      if (loaded.publish && !options.skill && !options.check && !options.checkDeterminism)
+        console.log(
+          'To release these skills, run loom build --publish with the same config, then push the local branch ' +
+            (loaded.publish.branch ?? 'skill-release') +
+            ' to your Git remote.',
+        );
     } catch (e) {
       console.error(e instanceof Error ? e.message : e);
       process.exitCode = 1;

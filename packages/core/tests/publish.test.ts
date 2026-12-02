@@ -21,24 +21,19 @@ const publish = (cwd: string, ...args: string[]) =>
     { cwd, encoding: 'utf8' },
   );
 
-it('publishes a complete snapshot from the configured source and skips an identical repeat', async () => {
+it('commits a complete local snapshot without a remote and skips an identical repeat', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'loom-publish-test-'));
   roots.push(root);
   const source = path.join(root, 'source');
-  const remote = path.join(root, 'remote.git');
   await mkdir(path.join(source, 'authoring', 'demo'), { recursive: true });
-  git(root, 'init', '--bare', remote);
   git(source, 'init', '-b', 'authors');
   git(source, 'config', 'user.name', 'Loom Test');
   git(source, 'config', 'user.email', 'loom@example.test');
-  git(source, 'remote', 'add', 'releases', remote);
   await writeFile(
     path.join(source, 'authoring', 'build.json'),
     JSON.stringify({
       skillsPath: '*/SKILL.source.md',
       publish: {
-        remote: 'releases',
-        sourceBranch: 'authors',
         branch: 'published/skills',
         commitMessage: 'Publish fixture',
       },
@@ -49,35 +44,58 @@ it('publishes a complete snapshot from the configured source and skips an identi
     path.join(source, 'authoring', 'demo', 'SKILL.source.md'),
     '---\nname: demo\nmetadata:\n  version: 0.1.0\n---\n\n# Demo\n',
   );
-  await writeFile(path.join(source, '.gitignore'), '/authoring/skills/\n');
+  await writeFile(path.join(source, '.gitignore'), '/authoring/skills/\n/authoring/.loom-cache/\n');
   git(source, 'add', '.');
   git(source, 'commit', '-m', 'Source');
   expect(publish(source, '--check').stderr).toContain('--publish cannot be combined');
-  const unpushed = publish(source);
-  expect(unpushed.status).toBe(1);
-  expect(unpushed.stderr).toContain('Sync HEAD');
-  git(source, 'push', 'releases', 'authors');
+  const localBuild = spawnSync(
+    process.execPath,
+    [cli, 'build', '--config', 'authoring/build.json'],
+    { cwd: source, encoding: 'utf8' },
+  );
+  expect(localBuild.status, localBuild.stderr).toBe(0);
+  expect(localBuild.stdout).toContain('then push the local branch published/skills');
+  expect(git(source, 'branch', '--list', 'published/skills')).toBe('');
 
   const first = publish(source);
   expect(first.status, first.stderr).toBe(0);
-  const release = git(remote, 'rev-parse', 'refs/heads/published/skills');
-  expect(git(remote, 'ls-tree', '-r', '--name-only', release)).toBe('skills/demo/SKILL.md');
-  expect(git(remote, 'show', '-s', '--format=%B', release)).toContain(
+  expect(first.stdout).toContain('Push the local branch published/skills');
+  const release = git(source, 'rev-parse', 'refs/heads/published/skills');
+  expect(git(source, 'ls-tree', '-r', '--name-only', release)).toBe('skills/demo/SKILL.md');
+  expect(git(source, 'show', '-s', '--format=%B', release)).toContain(
     'Build source: ' + git(source, 'rev-parse', 'HEAD'),
   );
-  expect(git(remote, 'show', '-s', '--format=%s', release)).toBe('Publish fixture');
+  expect(git(source, 'show', '-s', '--format=%s', release)).toBe('Publish fixture');
   const repeated = publish(source);
   expect(repeated.status, repeated.stderr).toBe(0);
   expect(repeated.stdout).toContain('already up to date');
-  expect(git(remote, 'rev-parse', 'refs/heads/published/skills')).toBe(release);
+  expect(repeated.stdout).toContain('Push the local branch published/skills');
+  expect(git(source, 'rev-parse', 'refs/heads/published/skills')).toBe(release);
   expect(git(source, 'status', '--porcelain')).toBe('');
   expect(git(source, 'branch', '--show-current')).toBe('authors');
 
+  const releaseCheckout = path.join(root, 'release');
+  git(source, 'worktree', 'add', releaseCheckout, 'published/skills');
+  const checkedOut = publish(source);
+  expect(checkedOut.status).toBe(1);
+  expect(checkedOut.stderr).toContain('Publish branch is checked out');
+  git(source, 'worktree', 'remove', releaseCheckout);
+
+  await writeFile(
+    path.join(source, 'authoring', 'demo', 'SKILL.source.md'),
+    '---\nname: demo\nmetadata:\n  version: 0.1.1\n---\n\n# Updated\n',
+  );
+  git(source, 'commit', '-am', 'Updated source');
+  const updated = publish(source);
+  expect(updated.status, updated.stderr).toBe(0);
+  const nextRelease = git(source, 'rev-parse', 'refs/heads/published/skills');
+  expect(git(source, 'rev-parse', nextRelease + '^')).toBe(release);
+
   await writeFile(path.join(source, 'authoring', 'demo', 'SKILL.source.md'), '# Invalid Skill\n');
   git(source, 'commit', '-am', 'Broken source');
-  git(source, 'push', 'releases', 'authors');
   const failed = publish(source);
   expect(failed.status).toBe(1);
-  expect(git(remote, 'rev-parse', 'refs/heads/published/skills')).toBe(release);
+  expect(failed.stdout).not.toContain('Push the local branch');
+  expect(git(source, 'rev-parse', 'refs/heads/published/skills')).toBe(nextRelease);
   expect(git(source, 'worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
 }, 20_000);
