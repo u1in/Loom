@@ -107,8 +107,19 @@ npx --yes @u1in/loom-core build --config ./authoring/build.json
 | `loom build --out ./dist` | 输出到配置文件所在目录的 `dist/skills/` |
 | `loom build --check` | 不写盘，比较现有产物与当前源码 |
 | `loom build --check-determinism` | 连续构建两次并比较产物哈希 |
+| `loom build --publish` | 构建并校验全部 Skill，再把 `skills/` 快照推送到配置的 Git 分支 |
 
 占位符残留和失效的本地文件或锚点链接会阻断构建。字节预算（需显式声明才检查）和未被引用的文档默认只报告，设了 `lint.gate: true` 才按 `failOn` 决定是否阻断。
+
+## 发布到 Git 分支
+
+在 Loom 配置中加入 `"publish": { "remote": "origin", "branch": "skill-release" }`。提交源码并推送到 `origin/main` 后，在干净的工作区运行：
+
+```bash
+npx --yes @u1in/loom-core build --publish
+```
+
+Loom 在临时 worktree 构建并校验已推送的源码，发布分支只包含这次构建生成的 `skills/`。常规 `loom build` 仍在本地构建。[配置和发布规则](packages/core/README.md#发布到-git-分支)
 
 ## 官方包
 

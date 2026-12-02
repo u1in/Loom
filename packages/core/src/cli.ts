@@ -3,6 +3,7 @@ import { cac } from 'cac';
 import { version } from '../package.json';
 import { loadConfig } from './config';
 import { build } from './pipeline';
+import { publishSkills } from './publish';
 const cli = cac('loom');
 cli
   .command('build', 'Build configured skills')
@@ -11,8 +12,22 @@ cli
   .option('--out <dir>', 'Override output directory')
   .option('--check', 'Check existing output')
   .option('--check-determinism', 'Build twice and compare output')
-  .action(async ({ config, ...options }) => {
+  .option('--publish', 'Build and publish the complete skills snapshot to Git')
+  .action(async ({ config, publish, ...options }) => {
     try {
+      if (publish) {
+        if (
+          options.skill !== undefined ||
+          options.out !== undefined ||
+          options.check ||
+          options.checkDeterminism
+        )
+          throw new Error(
+            '--publish cannot be combined with --skill, --out, --check or --check-determinism',
+          );
+        await publishSkills(process.cwd(), config);
+        return;
+      }
       const reloadConfig = () => loadConfig(process.cwd(), config);
       await build(await reloadConfig(), { ...options, reloadConfig });
     } catch (e) {

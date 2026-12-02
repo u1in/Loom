@@ -35,6 +35,15 @@ const schema = z
     skillsPath: z.string().min(1).optional(),
     exclude: z.array(z.string().min(1)).optional(),
     output: z.string().min(1).default('.'),
+    publish: z
+      .object({
+        remote: z.string().min(1).optional(),
+        sourceBranch: z.string().min(1).optional(),
+        branch: z.string().min(1).optional(),
+        commitMessage: z.string().trim().min(1).optional(),
+      })
+      .strict()
+      .optional(),
     baseUrl: z
       .string()
       .url()
@@ -194,6 +203,9 @@ const findConfig = async (cwd: string): Promise<string> => {
   throw new Error('No loom.config.json, .ts, .mts, .js or .mjs found in ' + cwd);
 };
 
+export const resolveConfigFile = (cwd: string, configPath?: string): Promise<string> =>
+  configPath === undefined ? findConfig(cwd) : Promise.resolve(path.resolve(cwd, configPath));
+
 let configImportCounter = 0;
 const loadScriptConfig = async (file: string): Promise<LoomConfig> => {
   // Native ESM imports are cached independently of jiti's moduleCache.
@@ -212,7 +224,7 @@ export const loadConfig = async (
   cwd = process.cwd(),
   configPath?: string,
 ): Promise<LoadedConfig> => {
-  const file = configPath === undefined ? await findConfig(cwd) : path.resolve(cwd, configPath);
+  const file = await resolveConfigFile(cwd, configPath);
   try {
     const extension = path.extname(file);
     if (!configExtensions.includes(extension))
