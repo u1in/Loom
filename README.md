@@ -28,9 +28,9 @@
 
 ## 二、快速开始
 
-需要 Node.js 20 或更高版本。前两步任选一种即可跑通最小示例，产物一致；第 3 步列出全部配置字段，第 4 步把产物发布到 Git 分支。
+需要 Node.js 20 或更高版本。两个例子任选其一：CLI 方式跑最简，npm 方式连同一份完整配置一起给出。字段含义见「三、配置」，构建与产物见「四、构建」，发布流程见「五、发布」。
 
-### 1. CLI 方式（零安装）
+### 1. CLI 方式：最简
 
 用 `npx` 直接运行，项目不需要安装依赖。使用默认配置时，在运行命令的目录里创建 `SKILL.md` 即可。也可以用 `SKILL.source.md`，两个文件都存在时优先读取它。
 
@@ -45,78 +45,114 @@ metadata:
 
 # PR Review
 
-Inspect the staged changes and report actionable findings.
+## 何时使用
+
+用户要求审查待合并的改动，或想知道这次提交会不会引入回归时。
+
+## 步骤
+
+1. 用 `git diff --stat origin/main...HEAD` 确认改动范围。
+2. 逐个文件读 diff，重点看边界条件、错误处理和并发。
+3. 需要更多上下文时，往上读被改函数的调用方，而不是通读整个仓库。
+
+## 输出
+
+按「阻断 / 建议 / 疑问」分组，每条给出文件、行号和具体改法。没有问题就直说没有问题，不凑条目。
 ```
 
 ```bash
 npx --yes @u1in/loom-core build
 ```
 
-产物写在 `skills/pr-review/SKILL.md`，同目录的 `references/`、脚本和其他资源会一并复制。可以直接安装这份产物：
+产物写在 `skills/pr-review/SKILL.md`，可以直接安装这份产物：
 
 ```bash
 npx skills add ./skills/pr-review
 ```
 
-### 2. npm 引入方式
+### 2. npm 方式：完整配置
 
-安装到项目，用本地 CLI 构建，也可以在自己的脚本里调 API。
+安装到项目，用一份完整的 `loom.config.js` 演示全部字段，并带一个自定义插件。源码按 `skillsPath` 的约定放在 `src/pr-review/SKILL.source.md`，内容与上面 CLI 示例的 `SKILL.md` 相同，文件名用 `.source.md` 以便和产物里的 `SKILL.md` 区分。
 
 ```bash
-npm install -D @u1in/loom-core
+npm install -D @u1in/loom-core @u1in/loom-plugin-prefix
 npm pkg set scripts.build="loom build"
 ```
 
-在项目目录中创建与上例相同的 `SKILL.md`，然后运行：
+`loom.config.js`
+```js
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
 
-```bash
-npm run build
+// 自定义插件：给每个 Skill 末尾追加团队统一的复查项
+const reviewChecklist = {
+  name: 'review-checklist',
+  priority: 'late',
+  apply: (api) => {
+    api.addTransform((tree) => {
+      tree.children.push(
+        { type: 'heading', depth: 2, children: [{ type: 'text', value: '团队检查项' }] },
+        {
+          type: 'paragraph',
+          children: [
+            {
+              type: 'text',
+              value: '新增分支是否有测试覆盖、错误路径是否会回滚、改动的接口有没有调用方要同步。',
+            },
+          ],
+        },
+      );
+      return tree;
+    });
+  },
+};
+
+export default {
+  skillsPath: 'src/*/SKILL.source.md',
+  exclude: ['package.json', '**/node_modules/**'],
+  output: 'dist',
+  baseUrl: 'https://raw.githubusercontent.com/you/repo/skill-release/skills/{{name}}/',
+  publish: { branch: 'skill-release', commitMessage: 'chore(release): publish skills' },
+  variables: { PROJECT_NAME: 'MyProject' },
+  installDoc: { branch: 'skill-release', readme: 'README.md' },
+  environment: { skills: ['pr-review'] },
+  interaction: { skills: ['pr-review'] },
+  checkUpdates: { ttlHours: 24, timeoutMs: 3000 },
+  lint: {
+    gate: true,
+    failOn: 'error',
+    budget: { entry: 16384, reference: 15360, total: 47104 },
+    checks: { LOOM103: 'warn' },
+    allowPlaceholder: ['{{sample}}'],
+  },
+  injections: {
+    metadata: [{ skills: ['pr-review'], path: 'category', value: 'review' }],
+  },
+  replacements: [
+    { search: 'TODO', replace: '{{PROJECT_NAME}}', skills: ['pr-review'], files: ['**/*.md'] },
+  ],
+  plugins: [prefixPlugin({ content: ['只审查本次改动涉及的代码，不顺手评价未改动的部分。'] }), reviewChecklist],
+};
 ```
 
-需要把构建嵌进自己的脚本时，直接调 API：
+`loom.config.js` 用 `export default` 导出配置，由 jiti 转译，项目不需要声明 `type: "module"`。
 
-```ts
-import { build, loadConfig } from '@u1in/loom-core';
+自定义插件的写法要点：
 
-await build(await loadConfig(), { check: true });
-```
+- `name` 用于去重和报错定位，`priority` 取 `early` / `normal` / `late`，决定 `apply()` 的执行先后。
+- `apply(api)` 里注册钩子。`addTransform` 改 AST，默认在替换前执行，传 `{ phase: 'after-replace' }` 可拿到替换后的正文；`onEmitFiles` 往产物里发文件；`onArtifact` 读最终文件快照并 `report` 诊断。
+- 执行顺序：先按 `priority` 分档（`early` → `normal` → `late`），同档内按 `plugins` 数组顺序串行执行。
 
-`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`、`skipCache`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
+这份配置对 CLI 方式同样有效：把它放进项目根目录，`npx --yes @u1in/loom-core build` 读的就是它。
 
-### 3. 完整配置
+`variables`、`replacements` 和 `injections` 都作用在正文上：`{{PROJECT_NAME}}` 会替换成 `MyProject`，`TODO` 也会换成同一个值，`metadata.loom.injections.category` 出现在产物 frontmatter 里。
+
+## 三、配置
+
+### 1. 配置文件查找
 
 `loom` 在当前目录按 `loom.config.json`、`.ts`、`.mts`、`.js`、`.mjs` 的顺序取第一份配置，用 `--config <path>` 可以指定别的文件；没有配置文件时取当前目录并使用默认配置。项目根目录取配置文件所在目录，配置内的相对路径、`--out` 和产物位置都相对它。
 
-把下面内容存为 `loom.config.json`，两种方式通用：CLI 直接构建，npm 方式把它放在项目根目录后运行 `npm run build`。相比上面的最简示例，它打开了多 Skill 发现、发布、安装文档、内容注入和产物检查。
-
-```json
-{
-  "skillsPath": "src/*/SKILL.source.md",
-  "exclude": ["package.json", "**/node_modules/**"],
-  "output": "dist",
-  "baseUrl": "https://raw.githubusercontent.com/you/repo/skill-release/skills/{{name}}/",
-  "publish": { "branch": "skill-release", "commitMessage": "chore(release): publish skills" },
-  "variables": { "PROJECT_NAME": "MyProject" },
-  "installDoc": { "branch": "skill-release", "readme": "README.md" },
-  "environment": { "skills": ["pr-review"] },
-  "interaction": { "skills": ["pr-review"] },
-  "checkUpdates": { "ttlHours": 24, "timeoutMs": 3000 },
-  "lint": {
-    "gate": true,
-    "failOn": "error",
-    "budget": { "entry": 16384, "reference": 15360, "total": 47104 },
-    "checks": { "LOOM103": "warn" },
-    "allowPlaceholder": ["{{sample}}"]
-  },
-  "injections": {
-    "metadata": [{ "skills": ["pr-review"], "path": "category", "value": "review" }]
-  },
-  "replacements": [
-    { "search": "TODO", "replace": "{{PROJECT_NAME}}", "skills": ["pr-review"], "files": ["**/*.md"] }
-  ],
-  "plugins": [{ "name": "prefix", "options": { "content": ["先确认项目约定。"] } }]
-}
-```
+### 2. 字段说明
 
 下表说明各字段的含义与默认值：
 
@@ -139,21 +175,15 @@ await build(await loadConfig(), { check: true });
 
 配置是 `strict` 校验：**未知字段直接报错**，拼错的选项不会静默忽略。字段细节、`<import>` 语法、变量插值和发布规则见 [Core 配置](packages/core/README.md#配置)。
 
-```bash
-npx --yes @u1in/loom-core build
-```
-
-产物写到 `dist/skills/pr-review/`，含 `SKILL.md`、`INSTALL.md`、改写为绝对地址的链接，以及 `scripts/check-updates.mjs`。跑过一次构建后，`--check` 可用来确认产物是否与源码一致，适合放进 CI。
-
 `skillsPath` 的每个匹配文件算一个 Skill，以文件所在目录为源码目录，产物目录名取 frontmatter 的 `name`。它与 `skills` 互斥，需要显式指定源码目录和入口时改用列表：
 
 ```json
 "skills": [{ "name": "pr-review", "source": "src/pr-review", "entry": "SKILL.source.md" }]
 ```
 
-`plugins` 里的 `prefix`、`suffix`、`install-doc`、`check-updates` 等是固定的官方插件名，也可以用 `{ "module": "./plugins/review.mjs", "export": "review" }` 引用自定义模块。显式注册的插件优先于自动注册，同名插件不会再自动加一份。改用 `loom.config.ts` 时，同一份字段包进 `defineConfig`，插件可以换成工厂函数（`prefixPlugin()`、`suffixPlugin()`）并注册类型化的 `LoomPlugin` 实例。
+`plugins` 里的 `prefix`、`suffix`、`install-doc`、`check-updates` 等是固定的官方插件名，也可以用 `{ "module": "./plugins/review.mjs", "export": "review" }` 引用自定义模块。显式注册的插件优先于自动注册，同名插件不会再自动加一份。上面的 `loom.config.js` 就是直接写插件实例；换成 `loom.config.ts` 时再用 `defineConfig` 包一层，可以拿到完整的类型检查。
 
-#### 默认打开的设置
+### 3. 默认打开的设置
 
 | 设置 | 默认行为 | 关闭方式 |
 | --- | --- | --- |
@@ -167,11 +197,39 @@ npx --yes @u1in/loom-core build
 
 `environment` 和 `interaction` 会占掉入口约 5.4 KB，声明入口字节预算时要把它算进去。注入顺序固定为交互规则、环境探测、作者内容，再往后是更新检查提示。
 
-### 4. 发布到 skill-release 分支
+## 四、构建
+
+配置就位后，两种方式跑的是同一个构建：
+
+```bash
+npx --yes @u1in/loom-core build   # 零安装
+npm run build                     # 已安装到项目
+```
+
+产物写到 `<output>/skills/<name>/`，上面示例里落在 `dist/skills/pr-review/`，含 `SKILL.md`、`INSTALL.md`、改写为绝对地址的链接，以及 `scripts/check-updates.mjs`。源码目录里的 `references/`、脚本和其他资源会一并复制。
+
+常用参数如下，完整列表见「六、CLI 命令」：
+
+- `--check`：不写盘，比较现有产物与当前源码，适合放进 CI
+- `--check-determinism`：连续构建两次并比对哈希，兜住不确定性
+- `--skill pr-review`：只构建指定的 Skill
+- `--out ./dist`：临时覆盖输出目录
+
+需要把构建嵌进自己的脚本时，直接调 API：
+
+```ts
+import { build, loadConfig } from '@u1in/loom-core';
+
+await build(await loadConfig(), { check: true });
+```
+
+`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`、`skipCache`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
+
+## 五、发布
 
 `publish` 是 Loom 的分发通道：它把构建产物提交进一个专门的 Git 分支，安装方拿一个分支地址就能取到全部 Skill，产物不混进源码历史，也不用另外找托管。
 
-第 3 步示例里的 `publish` 配置块可省略，也可以只覆盖其中一个字段。
+第 2 步的配置示例里，`publish` 配置块可省略，也可以只覆盖其中一个字段。
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
@@ -206,7 +264,7 @@ npm run release
 
 发布后记得让 `baseUrl` 指向这个分支上的 `skills/<name>/`，安装指令和文档链接才会落到实际产物上。
 
-## 三、CLI 命令
+## 六、CLI 命令
 
 | 命令 | 用途 |
 | --- | --- |
@@ -220,7 +278,7 @@ npm run release
 
 直接运行时把 `loom` 换成 `npx --yes @u1in/loom-core`；安装到项目后用 `npm exec loom` 或 `pnpm exec loom`。退出码：`0` 成功，`1` 构建失败，`2` 参数解析错误。
 
-## 四、官方插件
+## 七、官方插件
 
 Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时，也会注册安装文档和更新检查插件。
 
@@ -237,7 +295,7 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 
 插件的执行档位（`early` / `normal` / `late`）和插入顺序规则见 [插件顺序](packages/core/README.md#插件顺序)。完整可运行示例见 [demo-repo](examples/demo-repo/README.md)。
 
-## 五、注意事项
+## 八、注意事项
 
 - **`baseUrl` 是发布后的目录地址**：用 `--publish` 时快照只有 `skills/`，写 `.../skills/{{name}}/`；直接发布 `dist` 目录则写 `.../dist/skills/{{name}}/`。写错不会报错，但安装指令和文档链接会指向 404。
 - **安装来源只能从 GitHub / GitLab 的 raw 地址推导**：自定义域名或自建 Git 服务的 `baseUrl` 推导不出安装链接，构建会报错并提示配置 `installDoc.source`。想彻底不生成安装文档就设 `"installDoc": false`。
@@ -247,9 +305,9 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 - **不要手改产物**：`skills/` 由构建生成，改动会被下一次构建覆盖，`--check` 也会判为过期。
 - **源码变化但版本未变只告警**：该判断依赖 `.loom-cache/`，缓存不参与增量构建。
 - **插件无沙箱**：自定义插件运行在本机进程内，只引入可信模块。
-- **JSON 配置不能写注释**：需要注释和类型提示时改用 `loom.config.ts`。
+- **JSON 配置不能写注释**：需要注释、函数或插件实例时改用 `loom.config.js`，要类型检查再换成 `loom.config.ts`。
 
-## 六、贡献
+## 九、贡献
 
 ```bash
 pnpm install          # Node.js 20+，包管理器为 pnpm 9
@@ -267,7 +325,7 @@ pnpm --filter demo-repo build   # 重新生成示例产物
 
 问题与建议走 [GitHub Issues](https://github.com/u1in/loom/issues)。
 
-## 七、协议与版本
+## 十、协议与版本
 
 - 许可证：[MIT](LICENSE)，Copyright (c) 2026 u1in。
 - 版本：所有包处于 `0.x` 开发阶段，遵循 SemVer 的 0.x 语义，`1.0.0` 之前不承诺 API 稳定；破坏性变更会在 [CHANGELOG](CHANGELOG.md) 中说明。
