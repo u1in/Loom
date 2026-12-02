@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { loadConfig, resolveConfigFile } from './config';
+import { findConfigFile, loadConfig } from './config';
 import { build } from './pipeline';
 
 const git = (cwd: string, args: string[], env = process.env): string =>
@@ -37,26 +37,25 @@ export const publishSkills = async (cwd: string, configPath?: string): Promise<v
   if (git(root, ['status', '--porcelain', '--untracked-files=normal']))
     throw new Error('Commit your changes before publishing skills');
 
-  const configFile = projectRelativePath(
-    root,
-    await resolveConfigFile(await realpath(cwd), configPath),
-  );
+  const projectDir = await realpath(cwd);
+  const file = await findConfigFile(projectDir, configPath);
+  const relativeConfig = file === undefined ? undefined : projectRelativePath(root, file);
   const temp = await mkdtemp(path.join(tmpdir(), 'loom-publish-'));
   const checkout = path.join(temp, 'source');
   const originalCwd = process.cwd();
   try {
     git(root, ['worktree', 'add', '--quiet', '--detach', checkout, source]);
     try {
-      projectRelativePath(
-        await realpath(checkout),
-        await realpath(path.resolve(checkout, configFile)),
-      );
+      const project = path.resolve(checkout, path.relative(root, projectDir));
+      const configFile =
+        relativeConfig === undefined ? undefined : path.resolve(checkout, relativeConfig);
+      if (configFile) projectRelativePath(await realpath(checkout), await realpath(configFile));
       process.chdir(checkout);
-      const config = await loadConfig(checkout, configFile);
-      if (!config.publish) throw new Error('Set publish in the Loom config before using --publish');
+      const reloadConfig = () => loadConfig(project, configFile);
+      const config = await reloadConfig();
 
       const { branch = 'skill-release', commitMessage = 'chore(release): publish skills' } =
-        config.publish;
+        config.publish ?? {};
       const releaseRef = 'refs/heads/' + branch;
       git(root, ['check-ref-format', releaseRef]);
       ensureBranchAvailable(root, releaseRef, branch);
@@ -67,7 +66,7 @@ export const publishSkills = async (cwd: string, configPath?: string): Promise<v
 
       const output = path.join(temp, 'output');
       await build(config, { out: output, skipCache: true });
-      await build(await loadConfig(checkout, configFile), { out: output, check: true });
+      await build(await reloadConfig(), { out: output, check: true });
       const snapshotEnv = {
         ...process.env,
         GIT_DIR: git(checkout, ['rev-parse', '--absolute-git-dir']),

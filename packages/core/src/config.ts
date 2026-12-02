@@ -188,7 +188,10 @@ const discoverSkills = async (
 };
 
 const configExtensions = ['.json', '.ts', '.mts', '.js', '.mjs'];
-const findConfigFile = async (cwd: string, configPath?: string): Promise<string | undefined> => {
+export const findConfigFile = async (
+  cwd: string,
+  configPath?: string,
+): Promise<string | undefined> => {
   if (configPath !== undefined) return path.resolve(cwd, configPath);
   for (const ext of configExtensions) {
     const file = path.resolve(cwd, 'loom.config' + ext);

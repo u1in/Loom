@@ -66,7 +66,7 @@ loom --help
 | `skillsPath` | | Skill 入口文件路径或 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
 | `output` | | 相对于项目根目录，默认 `.`，产物位于 `<output>/skills/<name>/` |
-| `publish` | | `{ branch?, commitMessage? }`，供 `build --publish` 使用 |
+| `publish` | | `{ branch?, commitMessage? }`，可选，用于覆盖 `build --publish` 的默认分支和提交标题 |
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 有 `baseUrl` 时自动注册安装文档插件。可传选项对象指定 `source`，或用 `false` 关闭自动注册 |
@@ -114,7 +114,7 @@ loom --help
 
 ## 发布到 Git 分支
 
-设置 `publish` 后，可以用 `loom build --publish` 创建本地发布提交。默认分支为 `skill-release`。
+用 `loom build --publish` 创建本地发布提交，默认分支为 `skill-release`。省略 `publish` 或整个配置文件时，命令使用默认发布设置。
 
 ```json
 {

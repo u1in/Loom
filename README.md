@@ -17,7 +17,7 @@
 
 把 Markdown 源码编织成可独立安装的 Agent Skills：说明和资源在多份 Skill 之间复用，变量按项目替换，产物在分发前统一检查。
 
-## 特性
+## 一、特性
 
 - **一份源码，多处复用**：`<import>` 指令把公共 Markdown 原位展开，或随 Skill 打包成按需阅读的引用文件；同一文件多次引用只打包一份。
 - **产物可定制**：变量插值、字符串替换、metadata 注入，加上头尾注入与自定义插件，产物结构由配置决定。
@@ -26,7 +26,7 @@
 - **确定性构建**：相同源码、配置与版本，产物逐字节一致，`--check` 和 `--check-determinism` 可直接进 CI。
 - **扩展点清晰**：插件 API 覆盖 AST 变换、metadata、产物发射与诊断，官方插件都在同一套 API 上实现。
 
-## 快速开始
+## 二、快速开始
 
 需要 Node.js 20 或更高版本。前两步任选一种即可跑通最小示例，产物一致；第 3 步列出全部配置字段，第 4 步把产物发布到 Git 分支。
 
@@ -85,6 +85,8 @@ await build(await loadConfig(), { check: true });
 
 ### 3. 完整配置
 
+`loom` 在当前目录按 `loom.config.json`、`.ts`、`.mts`、`.js`、`.mjs` 的顺序取第一份配置，用 `--config <path>` 可以指定别的文件；没有配置文件时取当前目录并使用默认配置。项目根目录取配置文件所在目录，配置内的相对路径、`--out` 和产物位置都相对它。
+
 把下面内容存为 `loom.config.json`，两种方式通用：CLI 直接构建，npm 方式把它放在项目根目录后运行 `npm run build`。相比上面的最简示例，它打开了多 Skill 发现、发布、安装文档、内容注入和产物检查。
 
 ```json
@@ -116,6 +118,27 @@ await build(await loadConfig(), { check: true });
 }
 ```
 
+下表说明各字段的含义与默认值：
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `skills` / `skillsPath` | 读取项目根目录的 `SKILL.source.md`，其次 `SKILL.md` | 二者互斥；`skillsPath` 支持单文件或 glob |
+| `output` | `.` | 产物位于 `<output>/skills/<name>/` |
+| `exclude` | 空 | 复制资源时排除的 glob，相对于每个 Skill 源码目录 |
+| `baseUrl` | 无 | 发布地址；设置后改写产物中的相对链接，并作为安装来源与更新检查来源 |
+| `publish` | 分支 `skill-release`，提交标题 `chore(release): publish skills` | 可选，用 `branch` 和 `commitMessage` 覆盖发布默认值 |
+| `variables` | 空 | 自定义变量，保留字 `name`、`skill`、`version` |
+| `installDoc` | 配置 `baseUrl` 时开启 | 生成 `INSTALL.md` 并处理 Skill 的 `README.md`，也可用选项对象指定 `source` |
+| `environment` | **开启** | 每个入口插入环境探测指引，约 3.8 KB |
+| `interaction` | **开启** | 每个入口插入交互规则，约 1.6 KB |
+| `checkUpdates` | 配置 `baseUrl` 时 **开启** | 写入只读更新检查脚本与入口提示 |
+| `lint` | **开启**；`gate` 默认 `false` | 产物检查；`gate: true` 时按 `failOn` 决定是否阻断 |
+| `injections.metadata` | 空 | `{ skills?, path, value }[]`，写入 `metadata.loom.injections` |
+| `replacements` | 空 | `{ search, replace, flags?, skills?, files? }[]`，`flags` 为 `g` / `i` / `gi` / `ig` 时按正则解释 |
+| `plugins` | 空 | JSON 用 `{ name, options }` 或 `{ module, export?, options? }`；JS/TS 用插件实例 |
+
+配置是 `strict` 校验：**未知字段直接报错**，拼错的选项不会静默忽略。字段细节、`<import>` 语法、变量插值和发布规则见 [Core 配置](packages/core/README.md#配置)。
+
 ```bash
 npx --yes @u1in/loom-core build
 ```
@@ -130,18 +153,32 @@ npx --yes @u1in/loom-core build
 
 `plugins` 里的 `prefix`、`suffix`、`install-doc`、`check-updates` 等是固定的官方插件名，也可以用 `{ "module": "./plugins/review.mjs", "export": "review" }` 引用自定义模块。显式注册的插件优先于自动注册，同名插件不会再自动加一份。改用 `loom.config.ts` 时，同一份字段包进 `defineConfig`，插件可以换成工厂函数（`prefixPlugin()`、`suffixPlugin()`）并注册类型化的 `LoomPlugin` 实例。
 
+#### 默认打开的设置
+
+| 设置 | 默认行为 | 关闭方式 |
+| --- | --- | --- |
+| `installDoc` | 配置 `baseUrl` 时生成 `INSTALL.md`，并在 Skill 已有 `README.md` 的首个标题后插入安装指令 | `"installDoc": false` |
+| `environment` | 在入口标题后插入环境探测指引（系统、发行版、shell、路径根） | `"environment": false` |
+| `interaction` | 在入口标题后插入交互规则（何时提问、如何等待答复） | `"interaction": false` |
+| `checkUpdates` | 仅在配置了 `baseUrl` 时开启，写入 `scripts/check-updates.mjs` 与执行前提示 | `"checkUpdates": false` |
+| `lint` | 写盘前检查产物：`LOOM101` 占位符残留、`LOOM104` 链接失效始终阻断 | `"lint": false` |
+
+`installDoc` 和 `checkUpdates` 都依赖发布地址：没有 `baseUrl` 时两者整体跳过，既不生成 `INSTALL.md`，也不写更新检查脚本，构建照常成功。准备发布时把 GitHub 或 GitLab 的 raw 地址配成 `baseUrl`，或用 `installDoc.source` 直接给出安装链接。
+
+`environment` 和 `interaction` 会占掉入口约 5.4 KB，声明入口字节预算时要把它算进去。注入顺序固定为交互规则、环境探测、作者内容，再往后是更新检查提示。
+
 ### 4. 发布到 skill-release 分支
 
 `publish` 是 Loom 的分发通道：它把构建产物提交进一个专门的 Git 分支，安装方拿一个分支地址就能取到全部 Skill，产物不混进源码历史，也不用另外找托管。
 
-上一个示例里的 `publish` 只有两个字段，都可以省略：
+第 3 步示例里的 `publish` 配置块可省略，也可以只覆盖其中一个字段。
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `branch` | `skill-release` | 发布分支名，产物快照提交到这里 |
 | `commitMessage` | `chore(release): publish skills` | 发布提交的标题 |
 
-`--publish` 必须读得到配置文件，无配置时的默认配置没有 `publish` 字段，所以第 3 步那份 `loom.config.json` 是发布的前提。提交源码后，在干净的工作区运行：
+`--publish` 也支持省略配置文件，按普通构建的默认规则查找当前目录里的 Skill 入口。提交源码后，在干净的工作区运行：
 
 CLI 方式：
 
@@ -169,44 +206,7 @@ npm run release
 
 发布后记得让 `baseUrl` 指向这个分支上的 `skills/<name>/`，安装指令和文档链接才会落到实际产物上。
 
-## 配置说明
-
-`loom` 在当前目录按 `loom.config.json`、`.ts`、`.mts`、`.js`、`.mjs` 的顺序取第一份配置。用 `--config <path>` 可以指定配置文件。项目根目录取配置文件所在目录，未指定且未找到配置文件时取当前目录并使用默认配置。配置内的相对路径、`--out` 和产物位置都以项目根目录为基准。
-
-| 字段 | 默认 | 说明 |
-| --- | --- | --- |
-| `skills` / `skillsPath` | 读取项目根目录的 `SKILL.source.md`，其次 `SKILL.md` | 二者互斥；`skillsPath` 支持单文件或 glob |
-| `output` | `.` | 产物位于 `<output>/skills/<name>/` |
-| `exclude` | 空 | 复制资源时排除的 glob，相对于每个 Skill 源码目录 |
-| `baseUrl` | 无 | 发布地址；设置后改写产物中的相对链接，并作为安装来源与更新检查来源 |
-| `publish` | 无 | `{ branch = "skill-release", commitMessage }`，供 `build --publish` 使用 |
-| `variables` | 空 | 自定义变量，保留字 `name`、`skill`、`version` |
-| `installDoc` | 配置 `baseUrl` 时开启 | 生成 `INSTALL.md` 并处理 Skill 的 `README.md`，也可用选项对象指定 `source` |
-| `environment` | **开启** | 每个入口插入环境探测指引，约 3.8 KB |
-| `interaction` | **开启** | 每个入口插入交互规则，约 1.6 KB |
-| `checkUpdates` | 配置 `baseUrl` 时 **开启** | 写入只读更新检查脚本与入口提示 |
-| `lint` | **开启**；`gate` 默认 `false` | 产物检查；`gate: true` 时按 `failOn` 决定是否阻断 |
-| `injections.metadata` | 空 | `{ skills?, path, value }[]`，写入 `metadata.loom.injections` |
-| `replacements` | 空 | `{ search, replace, flags?, skills?, files? }[]`，`flags` 为 `g` / `i` / `gi` / `ig` 时按正则解释 |
-| `plugins` | 空 | JSON 用 `{ name, options }` 或 `{ module, export?, options? }`；JS/TS 用插件实例 |
-
-配置是 `strict` 校验：**未知字段直接报错**，拼错的选项不会静默忽略。
-
-### 默认打开的设置
-
-| 设置 | 默认行为 | 关闭方式 |
-| --- | --- | --- |
-| `installDoc` | 配置 `baseUrl` 时生成 `INSTALL.md`，并在 Skill 已有 `README.md` 的首个标题后插入安装指令 | `"installDoc": false` |
-| `environment` | 在入口标题后插入环境探测指引（系统、发行版、shell、路径根） | `"environment": false` |
-| `interaction` | 在入口标题后插入交互规则（何时提问、如何等待答复） | `"interaction": false` |
-| `checkUpdates` | 仅在配置了 `baseUrl` 时开启，写入 `scripts/check-updates.mjs` 与执行前提示 | `"checkUpdates": false` |
-| `lint` | 写盘前检查产物：`LOOM101` 占位符残留、`LOOM104` 链接失效始终阻断 | `"lint": false` |
-
-`installDoc` 和 `checkUpdates` 都依赖发布地址：没有 `baseUrl` 时两者整体跳过，既不生成 `INSTALL.md`，也不写更新检查脚本，构建照常成功。准备发布时把 GitHub 或 GitLab 的 raw 地址配成 `baseUrl`，或用 `installDoc.source` 直接给出安装链接。
-
-`environment` 和 `interaction` 会占掉入口约 5.4 KB，声明入口字节预算时要把它算进去。注入顺序固定为交互规则、环境探测、作者内容，再往后是更新检查提示。
-
-### CLI 命令
+## 三、CLI 命令
 
 | 命令 | 用途 |
 | --- | --- |
@@ -220,9 +220,7 @@ npm run release
 
 直接运行时把 `loom` 换成 `npx --yes @u1in/loom-core`；安装到项目后用 `npm exec loom` 或 `pnpm exec loom`。退出码：`0` 成功，`1` 构建失败，`2` 参数解析错误。
 
-字段细节、`<import>` 语法、变量插值和发布规则见 [Core 配置](packages/core/README.md#配置)。
-
-## 官方插件
+## 四、官方插件
 
 Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时，也会注册安装文档和更新检查插件。
 
@@ -239,7 +237,7 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 
 插件的执行档位（`early` / `normal` / `late`）和插入顺序规则见 [插件顺序](packages/core/README.md#插件顺序)。完整可运行示例见 [demo-repo](examples/demo-repo/README.md)。
 
-## 注意事项
+## 五、注意事项
 
 - **`baseUrl` 是发布后的目录地址**：用 `--publish` 时快照只有 `skills/`，写 `.../skills/{{name}}/`；直接发布 `dist` 目录则写 `.../dist/skills/{{name}}/`。写错不会报错，但安装指令和文档链接会指向 404。
 - **安装来源只能从 GitHub / GitLab 的 raw 地址推导**：自定义域名或自建 Git 服务的 `baseUrl` 推导不出安装链接，构建会报错并提示配置 `installDoc.source`。想彻底不生成安装文档就设 `"installDoc": false`。
@@ -251,7 +249,7 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 - **插件无沙箱**：自定义插件运行在本机进程内，只引入可信模块。
 - **JSON 配置不能写注释**：需要注释和类型提示时改用 `loom.config.ts`。
 
-## 贡献
+## 六、贡献
 
 ```bash
 pnpm install          # Node.js 20+，包管理器为 pnpm 9
@@ -269,7 +267,7 @@ pnpm --filter demo-repo build   # 重新生成示例产物
 
 问题与建议走 [GitHub Issues](https://github.com/u1in/loom/issues)。
 
-## 协议与版本
+## 七、协议与版本
 
 - 许可证：[MIT](LICENSE)，Copyright (c) 2026 u1in。
 - 版本：所有包处于 `0.x` 开发阶段，遵循 SemVer 的 0.x 语义，`1.0.0` 之前不承诺 API 稳定；破坏性变更会在 [CHANGELOG](CHANGELOG.md) 中说明。
