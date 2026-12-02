@@ -1,5 +1,11 @@
 # @u1in/loom-core
 
+## 0.13.0
+
+### Minor Changes
+
+- b6d4ea2: `loom build --publish` 改为从本地 `HEAD` 构建和校验，只在本地发布分支创建快照提交。配置只接受 `branch` 和 `commitMessage`，推送由调用方处理。
+
 ## 0.12.0
 
 ### Minor Changes

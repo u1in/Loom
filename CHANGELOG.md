@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+
+- `loom build --publish` 从本地 `HEAD` 构建并校验，在本地发布分支提交快照，随后提示推送。发布配置仅接受 `branch` 和 `commitMessage`。
+
 ## 0.12.0
 
 - 新增 `loom build --publish`。从已推送的源码提交构建和校验后，将完整的 `skills/` 快照发布到配置的 Git 分支。
