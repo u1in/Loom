@@ -117,7 +117,7 @@ npx --yes @u1in/loom-core build --config ./authoring/build.json
 | [@u1in/loom-core](packages/core/README.md) | 提供 `loom` 命令、JSON/JS/TS 配置、Skill 构建和插件 API。 | 直接用 `npx` 运行，或安装到项目。 |
 | [@u1in/loom-lint](packages/lint/README.md) | 检查占位符、失效链接、字节预算和未引用的文档，并提供结构化诊断 API。 | Core 构建时默认启用，也可通过 API 独立检查已有产物。 |
 | [@u1in/loom-plugin-install-doc](packages/plugin-install-doc/README.md) | 生成通用安装流程 `INSTALL.md`，并把一句话安装指令插进 Skill 已有的 `README.md`，支持配置安装来源和模板。 | Core 默认启用，通过 `installDoc` 配置；需要能从 `baseUrl` 推导或显式提供 `source`。 |
-| [@u1in/loom-plugin-check-updates](packages/plugin-check-updates/README.md) | 构建期在产物里写入只读的版本检查脚本，并在入口提示执行前比对上游版本。 | 在 JSON 的 `plugins` 中声明 `check-updates`，需要 `baseUrl` 或显式 `source`。 |
+| [@u1in/loom-plugin-check-updates](packages/plugin-check-updates/README.md) | 构建期在产物里写入只读的版本检查脚本，并在入口提示执行前比对上游版本。 | 设置 `checkUpdates: true`，或用 `checkUpdates` 对象配置上游地址。默认关闭。 |
 | [@u1in/loom-plugin-environment](packages/plugin-environment/README.md) | 在入口插入环境探测指引：系统、发行版、shell 与路径根，先确认再执行。 | 按需开启，配置 `environment: true` 或注册 `environmentPlugin()`；默认关闭。 |
 | [@u1in/loom-plugin-interaction](packages/plugin-interaction/README.md) | 在入口插入交互规则：何时必须问、提问后阻塞到拿到真实答复。 | 按需开启，配置 `interaction: true` 或注册 `interactionPlugin()`；默认关闭。 |
 | [@u1in/loom-plugin-prefix](packages/plugin-prefix/README.md) | 在 Skill 正文首个标题后插入预检或公共说明。 | 在 JSON 的 `plugins` 中声明 `prefix`。 |

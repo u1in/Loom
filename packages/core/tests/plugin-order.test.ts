@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { checkUpdates } from '@u1in/loom-plugin-check-updates';
 import { build } from '../src/pipeline';
 import { orderPlugins, validatePlugins } from '../src/plugin';
 import type { LoadedConfig, LoomPlugin, PluginPriority } from '../src/types';
@@ -118,10 +119,34 @@ describe('build with priorities', () => {
     const { config, output } = await fixture([]);
     config.environment = true;
     config.interaction = true;
+    config.checkUpdates = true;
+    config.baseUrl = 'https://example.test/skills/{{name}}/';
     await build(config);
     const md = await readFile(output, 'utf8');
     expect(md.indexOf('等待用户答复')).toBeGreaterThan(-1);
     expect(md.indexOf('等待用户答复')).toBeLessThan(md.indexOf('确认执行环境'));
-    expect(md.indexOf('确认执行环境')).toBeLessThan(md.indexOf('正文。'));
+    expect(md.indexOf('确认执行环境')).toBeLessThan(md.indexOf('scripts/check-updates.mjs'));
+    expect(md.indexOf('scripts/check-updates.mjs')).toBeLessThan(md.indexOf('正文。'));
+    await expect(
+      readFile(path.join(path.dirname(output), 'scripts/check-updates.mjs'), 'utf8'),
+    ).resolves.toContain('https://example.test/skills/demo/SKILL.md');
+    await build({ ...config, checkUpdates: false });
+    await expect(
+      readFile(path.join(path.dirname(output), 'scripts/check-updates.mjs')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('uses the explicitly registered update plugin when both forms are configured', async () => {
+    const { config, output } = await fixture([
+      checkUpdates({
+        source: 'https://example.test/explicit/SKILL.md',
+        notice: 'Explicit notice.',
+      }),
+    ]);
+    await build({ ...config, checkUpdates: true });
+    await expect(readFile(output, 'utf8')).resolves.toContain('Explicit notice.');
+    await expect(
+      readFile(path.join(path.dirname(output), 'scripts/check-updates.mjs'), 'utf8'),
+    ).resolves.toContain('https://example.test/explicit/SKILL.md');
   });
 });

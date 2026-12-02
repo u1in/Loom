@@ -8,6 +8,7 @@ import type { LoomConfig, LoadedConfig } from './types';
 import { loadJsonPlugins } from './config-plugins';
 import { parseSkillDocument } from './markdown';
 import { installDocOptionsSchema } from '@u1in/loom-plugin-install-doc';
+import { checkUpdatesOptionsSchema } from '@u1in/loom-plugin-check-updates';
 import { environmentPluginOptionsSchema } from '@u1in/loom-plugin-environment';
 import { interactionPluginOptionsSchema } from '@u1in/loom-plugin-interaction';
 import { lintConfigSchema } from '@u1in/loom-lint';
@@ -47,6 +48,7 @@ const schema = z
     installDoc: z.union([z.boolean(), installDocOptionsSchema]).optional(),
     environment: z.union([z.boolean(), environmentPluginOptionsSchema]).optional(),
     interaction: z.union([z.boolean(), interactionPluginOptionsSchema]).optional(),
+    checkUpdates: z.union([z.boolean(), checkUpdatesOptionsSchema]).optional(),
     lint: z.union([z.literal(false), lintConfigSchema]).optional(),
     injections: z
       .object({
@@ -121,6 +123,7 @@ const schema = z
       ...(typeof c.installDoc === 'object' ? [c.installDoc] : []),
       ...(typeof c.environment === 'object' ? [c.environment] : []),
       ...(typeof c.interaction === 'object' ? [c.interaction] : []),
+      ...(typeof c.checkUpdates === 'object' ? [c.checkUpdates] : []),
     ])
       for (const name of item.skills ?? [])
         if (!names.has(name)) ctx.addIssue({ code: 'custom', message: 'Unknown skill: ' + name });

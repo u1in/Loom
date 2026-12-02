@@ -46,7 +46,9 @@ const DEFAULT_FILE = 'scripts/check-updates.mjs';
 const DEFAULT_TTL_HOURS = 24;
 const DEFAULT_TIMEOUT_MS = 3000;
 
-const optionsSchema = z
+export const CHECK_UPDATES_PLUGIN_NAME = 'loom:check-updates';
+
+export const checkUpdatesOptionsSchema = z
   .object({
     skills: z.array(z.string()).optional(),
     file: z
@@ -71,7 +73,7 @@ const defaultNotice = (file: string, seconds: number): string =>
   '输出 `outdated` 时告知用户本地与上游版本并询问是否更新，不自行覆盖；输出其他内容忽略。';
 
 const parseOptions = (input: CheckUpdatesOptions) => {
-  const parsed = optionsSchema.safeParse(input);
+  const parsed = checkUpdatesOptionsSchema.safeParse(input);
   if (parsed.success) return parsed.data;
   const problems = parsed.error.issues
     .map((issue) => (issue.path.join('.') || 'options') + ': ' + issue.message)
@@ -101,7 +103,7 @@ export const checkUpdates = (input: CheckUpdatesOptions = {}) => {
   const depth = file.split('/').length - 1;
 
   return {
-    name: 'loom:check-updates',
+    name: CHECK_UPDATES_PLUGIN_NAME,
     // 先插入的提示语会被后插入的公共指引顶到下方，因此这一档由本插件固定。
     priority: 'early' as const,
     apply: (api: CheckUpdatesAPI) => {

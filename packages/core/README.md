@@ -77,6 +77,7 @@ loom --help
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
 | `environment` | | 默认 `false`，开启后每个入口插入环境探测指引；可传 `{ skills?, content? }` |
 | `interaction` | | 默认 `false`，开启后每个入口插入交互规则；可传 `{ skills?, content? }` |
+| `checkUpdates` | | 默认 `false`，开启后生成只读更新检查脚本和入口提示。用 `baseUrl` 推导上游地址，也可传[选项对象](../plugin-check-updates/README.md#选项)设置 `source` 等字段 |
 | `injections.metadata` | | `{ skills?, path, value }[]`，`value` 必须可 JSON 序列化 |
 | `lint` | | 默认启用产物检查，可传检查选项或用 `false` 关闭 |
 | `plugins` | | JSON 使用[插件声明](#json-插件)，JS/TS 使用 `LoomPlugin` 实例数组 |
@@ -86,7 +87,7 @@ loom --help
 
 省略 `skills` 和 `skillsPath` 时，Loom 只检查配置文件所在目录。优先选择 `SKILL.source.md`，缺少该文件时读取 `SKILL.md`，并以 frontmatter 的 `name` 作为 Skill 名。`--config` 指向其他目录时，也按该配置文件所在目录查找。
 
-`skillsPath` 可以指定单个文件（如 `authoring/review/SKILL.md`）或 glob（如 `packages/*/SKILL.md`）。Loom 从匹配文件的 frontmatter 获取 `name`，以文件所在目录作为源码目录。也可用 `skills` 显式列出多个源码目录，`entry` 省略时读取 `SKILL.md`。`injections`、`replacements`、`installDoc`、`environment` 和 `interaction` 引用的 Skill 名必须出现在最终列表中。
+`skillsPath` 可以指定单个文件（如 `authoring/review/SKILL.md`）或 glob（如 `packages/*/SKILL.md`）。Loom 从匹配文件的 frontmatter 获取 `name`，以文件所在目录作为源码目录。也可用 `skills` 显式列出多个源码目录，`entry` 省略时读取 `SKILL.md`。配置中引用的 Skill 名必须出现在最终列表中。
 
 原先依赖默认扫描 `src/skills/` 的项目可以设置 `"skillsPath": "src/skills/*/SKILL.source.md"`。
 
@@ -101,6 +102,8 @@ loom --help
 ### JSON 插件
 
 用 `name` 和 `options` 调用 Loom 自带的插件工厂。可用名称为 `check-updates`、`environment`、`install-doc`、`interaction`、`lint`、`prefix` 和 `suffix`。选项与对应 JS/TS 工厂的入参一致。
+
+显式注册 `check-updates` 时优先使用该实例。`checkUpdates: false` 关闭 Core 的自动注册。
 
 ```json
 {

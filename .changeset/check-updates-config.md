@@ -1,0 +1,6 @@
+---
+'@u1in/loom-core': minor
+'@u1in/loom-plugin-check-updates': patch
+---
+
+Core 支持顶层 `checkUpdates` 配置，接受布尔值或更新检查选项对象。检查默认关闭，显式注册的同名插件优先。更新检查插件公开名称和选项校验供 Core 复用。

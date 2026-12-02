@@ -2,14 +2,11 @@
 
 在构建期把一个只读的更新检查脚本写进产物，并在入口插一句执行提示。插件本身不查更新——真正的比较发生在技能执行时，对着该技能自己的发布地址做一次。
 
-```ts
-import { defineConfig } from '@u1in/loom-core';
-import { checkUpdates } from '@u1in/loom-plugin-check-updates';
-
-export default defineConfig({
-  baseUrl: 'https://git.example.com/org/skills/-/raw/skill-release/skills/{{name}}/',
-  plugins: [checkUpdates()],
-});
+```json
+{
+  "baseUrl": "https://git.example.com/org/skills/-/raw/skill-release/skills/{{name}}/",
+  "checkUpdates": true
+}
 ```
 
 默认生成 `scripts/check-updates.mjs`，并在第一个标题后插入一段：
@@ -46,7 +43,7 @@ export default defineConfig({
 
 ## 注意
 
-- 插件由作者显式启用。使用 Loom 的 JSON 配置时，可在 `plugins` 中加入 `{ "name": "check-updates" }`，并用 `options` 传入上表选项。JS/TS 配置可以安装此包并导入 `checkUpdates()`。
+- `checkUpdates` 默认关闭。可传入上表中的选项对象启用，也可在 JSON 的 `plugins` 中加入 `{ "name": "check-updates" }`。JS/TS 配置可以导入 `checkUpdates()` 显式注册。
 - 插件固定声明 `priority: 'early'`。它自己把提示语插在首个标题后，不参与 `prefixPlugin()` 的插入游标，所以先执行、随后被公共指引顶到下方，最终排在它们之后。
 - 靠 `<import>` 展开的公共指引在变换之后才展开，无法用档位把它们排到提示语前面；需要那个顺序时把公共指引改成插件注入，或把 `notice` 设为 `false` 自己写一行。
 - 自定义提示语照常参与插值与替换，可以写 `{{name}}`、`{{version}}`。

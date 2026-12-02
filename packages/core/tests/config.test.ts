@@ -240,13 +240,13 @@ describe('configuration', () => {
         installDoc: false,
         environment: { skills: ['demo'], content: 'Detect the environment.' },
         interaction: { skills: ['demo'], content: 'Wait for an answer.' },
+        checkUpdates: { skills: ['demo'], file: 'scripts/version.mjs' },
         injections: { metadata: [{ path: 'section', value: ['demo'] }] },
         lint: false,
         plugins: [
           { name: 'prefix', options: { content: ['First prefix.'] } },
           { name: 'prefix', options: { content: ['Second prefix.'] } },
           { name: 'suffix', options: { content: ['Final note.'] } },
-          { name: 'check-updates' },
           { module: './local.ts', export: 'create', options: { text: 'A local plugin ran.' } },
         ],
         replacements: [{ search: 'Old', replace: '{{PROJECT}}' }],
@@ -267,9 +267,7 @@ describe('configuration', () => {
     expect(result).toContain('Wait for an answer.');
     expect(result).toContain('Loom.');
     expect(result).toContain('section:');
-    await expect(
-      readFile(path.join(output, 'scripts/check-updates.mjs'), 'utf8'),
-    ).resolves.toBeTruthy();
+    await expect(readFile(path.join(output, 'scripts/version.mjs'), 'utf8')).resolves.toBeTruthy();
     await expect(readFile(path.join(output, 'result.txt'), 'utf8')).resolves.toBe(
       'A local plugin ran.',
     );

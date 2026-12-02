@@ -34,6 +34,7 @@ import type {
 } from './types';
 import { orderPlugins, validatePlugins } from './plugin';
 import { INSTALL_DOC_PLUGIN_NAME, installDoc } from '@u1in/loom-plugin-install-doc';
+import { CHECK_UPDATES_PLUGIN_NAME, checkUpdates } from '@u1in/loom-plugin-check-updates';
 import { ENVIRONMENT_PLUGIN_NAME, environmentPlugin } from '@u1in/loom-plugin-environment';
 import { INTERACTION_PLUGIN_NAME, interactionPlugin } from '@u1in/loom-plugin-interaction';
 import { parseSkillDocument, processor } from './markdown';
@@ -231,9 +232,11 @@ const buildSkills = async (
     builtinPlugins.push(installDoc(installOptions === true ? undefined : installOptions));
   if (config.lint !== false && !plugins.some((plugin) => plugin.name === LOOM_CHECKS_PLUGIN_NAME))
     builtinPlugins.push(loomChecks(lintConfig));
-  // 内容类插件默认关闭：它们把整段正文写进每个入口，开不开启由作者声明。
-  // 两个都取 early 档，先于作者的公共指引插入；数组顺序即文档顺序（交互规则在前）。
+  // 内容类插件默认关闭。更新提示先插入，再由交互与环境指引推到下方。
   const contentPlugins: LoomPlugin[] = [];
+  const updateOptions = config.checkUpdates ?? false;
+  if (updateOptions !== false && !plugins.some((p) => p.name === CHECK_UPDATES_PLUGIN_NAME))
+    contentPlugins.push(checkUpdates(updateOptions === true ? undefined : updateOptions));
   const environmentOptions = config.environment ?? false;
   const environment =
     environmentOptions === false || plugins.some((p) => p.name === ENVIRONMENT_PLUGIN_NAME)
