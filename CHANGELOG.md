@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- `loom build --publish` 支持省略 `publish` 配置块或整个配置文件，默认将 Skill 产物提交到本地 `skill-release` 分支。可通过 `branch` 和 `commitMessage` 覆盖默认值。
+
 ## 0.14.0
 
 - `loom build` 支持无配置构建。Loom 从当前目录读取 `SKILL.source.md`，其次选择 `SKILL.md`，使用默认配置生成 `skills/<name>/`。

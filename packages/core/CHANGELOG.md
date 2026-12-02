@@ -1,5 +1,11 @@
 # @u1in/loom-core
 
+## 0.14.1
+
+### Patch Changes
+
+- 39a142d: `loom build --publish` 支持省略 `publish` 配置块或整个配置文件，默认提交到本地 `skill-release` 分支。仍可通过 `branch` 和 `commitMessage` 覆盖默认值。
+
 ## 0.14.0
 
 ### Minor Changes
