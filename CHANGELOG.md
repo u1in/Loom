@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- 缺少 `baseUrl` 和安装来源时静默跳过安装文档生成，最简配置可以使用空对象。
+
 ## 0.13.0
 
 - `loom build --publish` 从本地 `HEAD` 构建并校验，在本地发布分支提交快照，随后提示推送。发布配置仅接受 `branch` 和 `commitMessage`。
