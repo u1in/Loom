@@ -58,6 +58,8 @@ const gitCheck: LoomPlugin = {
 };
 
 export default defineConfig({
+  environment: false,
+  interaction: false,
   skills: [
     { name: 'pr-review', source: 'src/skills/pr-review' },
     { name: 'release-notes', source: 'src/skills/release-notes' },
@@ -86,6 +88,7 @@ export default defineConfig({
 | 版本注入 | 产物 `metadata.version` 与源码一致（`1.0.0` / `0.1.0`） |
 | 公共说明 | `pr-review` 和 `budget-demo` 的标题后是 `This skill belongs to Loom Demo.` |
 | 公共说明范围 | `prefixPlugin()` 的 `skills` 指定启用公共说明的 Skill，`release-notes` 不在范围内 |
+| 内容插件开关 | 本例显式关闭默认的环境探测和交互指引，便于观察自定义注入顺序和入口预算 |
 | 变量插值 | 公共说明、正文里的 `{{PROJECT_NAME}}` 都变成 `Loom Demo` |
 | 文本注入 | `suffixPlugin()` 向末尾插入 `Built for Loom Demo.` |
 | metadata 注入 | 三个 Skill 都有 `metadata.loom.injections.category: demo` |

@@ -11,10 +11,10 @@ export default defineConfig({
 });
 ```
 
-也可以只用配置开关，由 Core 自动注册：
+Core 默认自动注册。可以用配置限定适用范围：
 
 ```ts
-export default defineConfig({ environment: true });
+export default defineConfig({ environment: { skills: ['deploy'] } });
 ```
 
 ## 覆盖的内容
@@ -39,6 +39,6 @@ export default defineConfig({ environment: true });
 
 ## 注意
 
-- 默认关闭。它会给每个入口增加约 3.8 KB 正文，直接占用上下文预算，是否开启应由作者声明；关闭时传 `environment: false` 或删掉该字段。
+- 默认开启，给每个入口增加约 3.8 KB 正文。用 `environment: false` 关闭自动注册。
 - 插件声明 `priority: 'early'`，与 `prefixPlugin()` 共用插入游标，因此排在作者注入的公共指引之前。
 - 正文以中文写成，面向中文 Skill；需要其他语言用 `content` 覆盖。

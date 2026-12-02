@@ -11,10 +11,10 @@ export default defineConfig({
 });
 ```
 
-也可以只用配置开关，由 Core 自动注册：
+Core 默认自动注册。可以用配置限定适用范围：
 
 ```ts
-export default defineConfig({ interaction: true });
+export default defineConfig({ interaction: { skills: ['deploy'] } });
 ```
 
 ## 覆盖的内容
@@ -37,6 +37,6 @@ export default defineConfig({ interaction: true });
 
 ## 注意
 
-- 默认关闭，通过 `interaction: true` 开启；正文约 1.6 KB，比环境探测轻，但仍会占用入口预算。
+- 默认开启，给每个入口增加约 1.6 KB 正文。用 `interaction: false` 关闭自动注册。
 - 插件声明 `priority: 'early'`，与 `prefixPlugin()` 共用插入游标：自动注册时它排在最前，随后才是环境探测与作者内容。
 - 与 `@u1in/loom-plugin-check-updates` 一起用时，提示语会落在这两份指引之后。

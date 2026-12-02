@@ -232,17 +232,17 @@ const buildSkills = async (
     builtinPlugins.push(installDoc(installOptions === true ? undefined : installOptions));
   if (config.lint !== false && !plugins.some((plugin) => plugin.name === LOOM_CHECKS_PLUGIN_NAME))
     builtinPlugins.push(loomChecks(lintConfig));
-  // 内容类插件默认关闭。更新提示先插入，再由交互与环境指引推到下方。
+  // 更新提示先插入，再由交互与环境指引推到下方。
   const contentPlugins: LoomPlugin[] = [];
-  const updateOptions = config.checkUpdates ?? false;
+  const updateOptions = config.checkUpdates ?? Boolean(config.baseUrl);
   if (updateOptions !== false && !plugins.some((p) => p.name === CHECK_UPDATES_PLUGIN_NAME))
     contentPlugins.push(checkUpdates(updateOptions === true ? undefined : updateOptions));
-  const environmentOptions = config.environment ?? false;
+  const environmentOptions = config.environment ?? true;
   const environment =
     environmentOptions === false || plugins.some((p) => p.name === ENVIRONMENT_PLUGIN_NAME)
       ? undefined
       : environmentPlugin(environmentOptions === true ? undefined : environmentOptions);
-  const interactionOptions = config.interaction ?? false;
+  const interactionOptions = config.interaction ?? true;
   const interaction =
     interactionOptions === false || plugins.some((p) => p.name === INTERACTION_PLUGIN_NAME)
       ? undefined

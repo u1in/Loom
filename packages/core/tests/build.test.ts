@@ -110,6 +110,8 @@ describe('build', () => {
   it('preserves prefix headings unless an explicit file heading shift is set', async () => {
     const { root, config, output } = await fixture();
     config.injections = undefined;
+    config.environment = false;
+    config.interaction = false;
     await writeFile(path.join(root, 'notice.md'), '## Notice\n\n### Detail\n');
     config.plugins = [prefixPlugin({ content: [{ file: 'notice.md' }] })];
     await writeFile(

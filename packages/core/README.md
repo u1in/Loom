@@ -75,9 +75,9 @@ loom --help
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
-| `environment` | | 默认 `false`，开启后每个入口插入环境探测指引；可传 `{ skills?, content? }` |
-| `interaction` | | 默认 `false`，开启后每个入口插入交互规则；可传 `{ skills?, content? }` |
-| `checkUpdates` | | 默认 `false`，开启后生成只读更新检查脚本和入口提示。用 `baseUrl` 推导上游地址，也可传[选项对象](../plugin-check-updates/README.md#选项)设置 `source` 等字段 |
+| `environment` | | 默认开启，每个入口插入环境探测指引。可传 `{ skills?, content? }` 或用 `false` 关闭 |
+| `interaction` | | 默认开启，每个入口插入交互规则。可传 `{ skills?, content? }` 或用 `false` 关闭 |
+| `checkUpdates` | | 配置 `baseUrl` 时默认生成只读更新检查脚本和入口提示。可传[选项对象](../plugin-check-updates/README.md#选项)设置 `source` 等字段，或用 `false` 关闭 |
 | `injections.metadata` | | `{ skills?, path, value }[]`，`value` 必须可 JSON 序列化 |
 | `lint` | | 默认启用产物检查，可传检查选项或用 `false` 关闭 |
 | `plugins` | | JSON 使用[插件声明](#json-插件)，JS/TS 使用 `LoomPlugin` 实例数组 |
@@ -144,12 +144,12 @@ export default defineConfig({
 
 ## 内容插件：环境探测与交互
 
-两个官方内容插件默认**关闭**：它们把成段正文写进每个 Skill 入口，直接占用上下文预算，开启与否由作者声明，也可以只对部分 Skill 开启。
+环境探测和交互规则默认插入每个 Skill 的入口。可以用选项限定适用范围或替换正文，也可以把对应字段设为 `false`。
 
 ```ts
 export default defineConfig({
-  environment: { skills: ['deploy'] },   // 或 environment: true
-  interaction: true,
+  environment: { skills: ['deploy'] },
+  interaction: false,
 });
 ```
 
@@ -159,6 +159,8 @@ export default defineConfig({
 | [@u1in/loom-plugin-interaction](../plugin-interaction/README.md) | 统一提问时机与阻塞语义，超时、取消、弹窗收起都按未答复处理 | 约 1.6 KB |
 
 两者都通过 `prefixPlugin` 插在入口首个标题之后，共享同一插入游标并声明 `priority: 'early'`：先于作者的公共指引插入，文档顺序为交互规则、环境探测、作者内容。它们与安装文档、产物检查一样按插件名去重——配置里已有同名插件时自动注册会跳过。
+
+提供 `baseUrl` 时，默认还会在这两份指引之后插入只读更新检查提示。显式启用 `checkUpdates` 时，需配置 `baseUrl` 或 `checkUpdates.source`。
 
 ## 构建管线
 

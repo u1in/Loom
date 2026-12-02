@@ -107,19 +107,24 @@ describe('build with priorities', () => {
     expect(md.indexOf('## 默认')).toBeLessThan(md.indexOf('## 后执行'));
   });
 
-  it('leaves the content guides off unless they are enabled', async () => {
+  it('allows the default content plugins to be disabled', async () => {
     const { config, output } = await fixture([]);
+    config.baseUrl = 'https://example.test/skills/{{name}}/';
+    config.environment = false;
+    config.interaction = false;
+    config.checkUpdates = false;
     await build(config);
     const md = await readFile(output, 'utf8');
     expect(md).not.toContain('确认执行环境');
     expect(md).not.toContain('等待用户答复');
+    expect(md).not.toContain('scripts/check-updates.mjs');
+    await expect(
+      readFile(path.join(path.dirname(output), 'scripts/check-updates.mjs')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('puts the enabled content guides ahead of the business steps', async () => {
+  it('puts the default content guides ahead of the business steps', async () => {
     const { config, output } = await fixture([]);
-    config.environment = true;
-    config.interaction = true;
-    config.checkUpdates = true;
     config.baseUrl = 'https://example.test/skills/{{name}}/';
     await build(config);
     const md = await readFile(output, 'utf8');
@@ -134,6 +139,18 @@ describe('build with priorities', () => {
     await expect(
       readFile(path.join(path.dirname(output), 'scripts/check-updates.mjs')),
     ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('builds without update checking when the default has no upstream', async () => {
+    const { config, output } = await fixture([]);
+    await build(config);
+    const md = await readFile(output, 'utf8');
+    expect(md).toContain('等待用户答复');
+    expect(md).toContain('确认执行环境');
+    expect(md).not.toContain('scripts/check-updates.mjs');
+    await expect(build({ ...config, checkUpdates: true })).rejects.toThrow(
+      'set baseUrl or checkUpdates.source',
+    );
   });
 
   it('uses the explicitly registered update plugin when both forms are configured', async () => {

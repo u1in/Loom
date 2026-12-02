@@ -4,8 +4,7 @@
 
 ```json
 {
-  "baseUrl": "https://git.example.com/org/skills/-/raw/skill-release/skills/{{name}}/",
-  "checkUpdates": true
+  "baseUrl": "https://git.example.com/org/skills/-/raw/skill-release/skills/{{name}}/"
 }
 ```
 
@@ -43,9 +42,9 @@
 
 ## 注意
 
-- `checkUpdates` 默认关闭。可传入上表中的选项对象启用，也可在 JSON 的 `plugins` 中加入 `{ "name": "check-updates" }`。JS/TS 配置可以导入 `checkUpdates()` 显式注册。
+- 有 `baseUrl` 时 Core 默认开启更新检查。可用 `checkUpdates: false` 关闭自动注册，或传入上表中的选项对象。JSON 的 `plugins` 声明与 JS/TS 的 `checkUpdates()` 都可显式注册。
 - 插件固定声明 `priority: 'early'`。它自己把提示语插在首个标题后，不参与 `prefixPlugin()` 的插入游标，所以先执行、随后被公共指引顶到下方，最终排在它们之后。
 - 靠 `<import>` 展开的公共指引在变换之后才展开，无法用档位把它们排到提示语前面；需要那个顺序时把公共指引改成插件注入，或把 `notice` 设为 `false` 自己写一行。
 - 自定义提示语照常参与插值与替换，可以写 `{{name}}`、`{{version}}`。
 - 产物里已有同名文件时跳过并告警，作者自己的脚本优先。
-- 没有 `baseUrl` 也没有 `source` 时构建失败——上游地址必须能在构建期确定，否则脚本无从比对。
+- 显式启用时需要 `baseUrl` 或插件选项 `source`，缺少上游地址会报告配置错误。

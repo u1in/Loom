@@ -94,8 +94,12 @@ describe('Markdown imports', () => {
       'SKILL.md',
       'other.md',
       'references/loom/windows wsl.md',
+      'scripts/check-updates.mjs',
     ]);
-    expect(Object.keys(await hashFiles(path.join(output, '../another')))).toEqual(['SKILL.md']);
+    expect(Object.keys(await hashFiles(path.join(output, '../another')))).toEqual([
+      'SKILL.md',
+      'scripts/check-updates.mjs',
+    ]);
     await build(config, { check: true });
     await build(config, { checkDeterminism: true });
     await write('partials/windows wsl.md', '# Updated\n');
@@ -129,7 +133,7 @@ describe('Markdown imports', () => {
     await build(config);
     const actual = await readFile(path.join(output, 'SKILL.md'), 'utf8');
     expect(actual).toMatch(
-      /- First step\.\n\n +需要时，阅读 \[guide\]\(references\/loom\/guide\.md\)。\n\n- Next step\./,
+      /([-*]) First step\.\n\n +需要时，阅读 \[guide\]\(references\/loom\/guide\.md\)。\n\n\1 Next step\./,
     );
   });
 });
@@ -137,6 +141,8 @@ describe('Markdown imports', () => {
 describe('fixed placement plugins', () => {
   it('places plugin content in registration order and scopes it to the configured skills', async () => {
     const { config, output, write, writeSkill } = await fixture('# Demo\n\nSkill body.\n');
+    config.environment = false;
+    config.interaction = false;
     config.skills.push({ name: 'other', source: 'src/other' });
     await writeSkill('other', '# Other\n\nOther body.\n');
     await write('shared/prefix.md', 'File prefix.\n');

@@ -22,6 +22,8 @@ const gitCheck: LoomPlugin = {
 };
 
 export default defineConfig({
+  environment: false,
+  interaction: false,
   skills: [
     { name: 'pr-review', source: 'src/skills/pr-review' },
     { name: 'release-notes', source: 'src/skills/release-notes' },

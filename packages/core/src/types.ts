@@ -17,11 +17,11 @@ export interface LoomConfig {
   baseUrl?: string;
   variables?: Record<string, string>;
   installDoc?: boolean | InstallDocOptions;
-  /** 默认关闭；开启后每个 Skill 入口会插入环境探测指引。 */
+  /** 默认开启；设为 false 时关闭自动插入环境探测指引。 */
   environment?: boolean | EnvironmentPluginOptions;
-  /** 默认关闭；开启后每个 Skill 入口会插入交互规则。 */
+  /** 默认开启；设为 false 时关闭自动插入交互规则。 */
   interaction?: boolean | InteractionPluginOptions;
-  /** 默认关闭；开启后生成只读更新检查脚本和入口提示。 */
+  /** 配置 baseUrl 时默认开启；显式启用时需提供 baseUrl 或 source。 */
   checkUpdates?: boolean | CheckUpdatesOptions;
   lint?: false | LintConfig;
   injections?: {
