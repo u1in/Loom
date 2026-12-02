@@ -5,6 +5,7 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { LoomConfig, LoadedConfig } from './types';
+import { loadJsonPlugins } from './config-plugins';
 import { parseSkillDocument } from './markdown';
 import { installDocOptionsSchema } from '@u1in/loom-plugin-install-doc';
 import { environmentPluginOptionsSchema } from '@u1in/loom-plugin-environment';
@@ -149,7 +150,10 @@ const discoverSkills = async (
   rootDir: string,
   skillsPath?: string,
 ): Promise<LoadedConfig['skills']> => {
-  const entries = await fg(skillsPath ?? 'src/skills/*/SKILL.source.md', {
+  const preferred = 'SKILL.source.md';
+  const fallback = 'SKILL.md';
+  const defaultEntries = [preferred, fallback];
+  const entries = await fg(skillsPath ?? defaultEntries, {
     cwd: rootDir,
     onlyFiles: true,
     followSymbolicLinks: false,
@@ -158,47 +162,69 @@ const discoverSkills = async (
     throw new Error(
       skillsPath
         ? 'No skills found for skillsPath: ' + skillsPath
-        : 'No skills found. Expected src/skills/<name>/SKILL.source.md',
+        : 'No skills found. Expected SKILL.source.md or SKILL.md next to the config file',
     );
+  const selected = skillsPath
+    ? entries.sort()
+    : [entries.includes(preferred) ? preferred : fallback];
   return Promise.all(
-    entries.sort().map(async (file) => {
+    selected.map(async (file) => {
       const source = path.posix.dirname(file);
       const entry = path.posix.basename(file);
-      const name = skillsPath ? await readSkillName(rootDir, file) : path.posix.basename(source);
+      const name = await readSkillName(rootDir, file);
       return { name, source, entry };
     }),
   );
 };
-let configImportCounter = 0;
-export const loadConfig = async (cwd = process.cwd()): Promise<LoadedConfig> => {
-  let file = '';
-  for (const ext of ['ts', 'mts', 'js', 'mjs']) {
-    const p = path.resolve(cwd, 'loom.config.' + ext);
+
+const configExtensions = ['.json', '.ts', '.mts', '.js', '.mjs'];
+const findConfig = async (cwd: string): Promise<string> => {
+  for (const ext of configExtensions) {
+    const file = path.resolve(cwd, 'loom.config' + ext);
     try {
-      await access(p);
-      file = p;
-      break;
+      await access(file);
+      return file;
     } catch {
       // Try the next supported configuration extension.
     }
   }
-  if (!file) throw new Error('No loom.config.ts, .mts, .js or .mjs found in ' + cwd);
+  throw new Error('No loom.config.json, .ts, .mts, .js or .mjs found in ' + cwd);
+};
+
+let configImportCounter = 0;
+const loadScriptConfig = async (file: string): Promise<LoomConfig> => {
+  // Native ESM imports are cached independently of jiti's moduleCache.
+  const mod = (
+    file.endsWith('.mjs')
+      ? await import(pathToFileURL(file).href + '?loom=' + configImportCounter++)
+      : await createJiti(import.meta.url, { moduleCache: false }).import(file)
+  ) as {
+    default: LoomConfig | Promise<LoomConfig> | (() => LoomConfig | Promise<LoomConfig>);
+  };
+  const input = typeof mod.default === 'function' ? mod.default() : mod.default;
+  return defineConfig(await input);
+};
+
+export const loadConfig = async (
+  cwd = process.cwd(),
+  configPath?: string,
+): Promise<LoadedConfig> => {
+  const file = configPath === undefined ? await findConfig(cwd) : path.resolve(cwd, configPath);
   try {
-    const jiti = createJiti(import.meta.url, { moduleCache: false });
-    // Native ESM imports are cached independently of jiti's moduleCache.
-    const mod = (
-      file.endsWith('.mjs')
-        ? await import(pathToFileURL(file).href + '?loom=' + configImportCounter++)
-        : await jiti.import(file)
-    ) as {
-      default: LoomConfig | Promise<LoomConfig> | (() => LoomConfig | Promise<LoomConfig>);
-    };
-    const input = typeof mod.default === 'function' ? mod.default() : mod.default;
-    const config = await defineConfig(await input);
+    const extension = path.extname(file);
+    if (!configExtensions.includes(extension))
+      throw new Error('Expected one of the following extensions: ' + configExtensions.join(', '));
+    const isJson = extension === '.json';
+    const config = isJson
+      ? (schema.parse(
+          JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')),
+        ) as LoomConfig)
+      : await loadScriptConfig(file);
     const rootDir = path.dirname(file);
     const skills = config.skills ?? (await discoverSkills(rootDir, config.skillsPath));
     if (!config.skills) schema.parse({ ...config, skillsPath: undefined, skills });
-    return { ...config, skills, output: config.output ?? '.', rootDir };
+    if (isJson && config.plugins) config.plugins = await loadJsonPlugins(config.plugins, file);
+    return { ...config, skills, output: config.output ?? '.', rootDir, configFile: file };
   } catch (e) {
     throw new Error('Failed to load config ' + file + ': ' + String(e), { cause: e });
   }

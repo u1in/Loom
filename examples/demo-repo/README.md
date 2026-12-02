@@ -95,7 +95,7 @@ export default defineConfig({
 | 官方安装文档插件 | 生成 `INSTALL.md`；`pr-review` 自己写了 README，产物里被插入一句话安装指令，另外两个没有 README 就跳过 |
 | 无注释标记 | 产物中不存在 `<!-- loom:... -->`；作者自写注释会保留 |
 
-这个示例用显式 `skills` 声明源码目录。pnpm 子包可以用 `skillsPath` 自动发现入口，并用 `exclude` 过滤开发文件，详见 [Core 配置](../../packages/core/README.md#配置)。
+这个示例在 TS 配置中直接定义插件函数，并用显式 `skills` 声明源码目录。JSON 配置也可以用 `skillsPath` 指定入口路径或 glob，用模块引用加载自定义插件。详见 [Core 配置](../../packages/core/README.md#配置)。
 
 ## 预期产物
 

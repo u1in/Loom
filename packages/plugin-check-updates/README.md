@@ -46,7 +46,7 @@ export default defineConfig({
 
 ## 注意
 
-- 插件按需安装，不随 Core 自动启用：它会改变技能的执行行为，应当由作者显式选择。
+- 插件由作者显式启用。使用 Loom 的 JSON 配置时，可在 `plugins` 中加入 `{ "name": "check-updates" }`，并用 `options` 传入上表选项。JS/TS 配置可以安装此包并导入 `checkUpdates()`。
 - 插件固定声明 `priority: 'early'`。它自己把提示语插在首个标题后，不参与 `prefixPlugin()` 的插入游标，所以先执行、随后被公共指引顶到下方，最终排在它们之后。
 - 靠 `<import>` 展开的公共指引在变换之后才展开，无法用档位把它们排到提示语前面；需要那个顺序时把公共指引改成插件注入，或把 `notice` 设为 `false` 自己写一行。
 - 自定义提示语照常参与插值与替换，可以写 `{{name}}`、`{{version}}`。

@@ -6,28 +6,27 @@ Loom 的核心包：配置加载与校验、Markdown AST 构建管线、PluginAP
 pnpm add -D @u1in/loom-core
 ```
 
-安装后即可使用 `loom` 命令，无需额外安装任何插件。
+安装后可用 `pnpm exec loom` 调用本地 CLI，也可用 `npx --yes @u1in/loom-core` 直接运行。
 
 ## 快速开始
 
-```ts
-// loom.config.ts
-import { defineConfig } from '@u1in/loom-core';
+`loom.config.json`：
 
-export default defineConfig({
-  variables: { PROJECT_NAME: 'MyProject' },
-  installDoc: false,
-});
+```json
+{
+  "variables": { "PROJECT_NAME": "MyProject" },
+  "installDoc": false
+}
 ```
 
 ```bash
-npx loom build
+npx --yes @u1in/loom-core build
 # ✔ pr-review@1.0.0 → /path/to/project/skills/pr-review
 ```
 
 `installDoc: false` 关掉了安装文档生成：省略该字段时 Loom 会尝试产出 `INSTALL.md`，而这一步要求能从 `baseUrl` 推导或显式配置 `installDoc.source`，否则构建直接报错。
 
-将源码放到 `src/skills/pr-review/SKILL.source.md`。frontmatter 中的 `name` 必须与配置的 Skill 名一致（按目录约定发现时即目录名），`metadata.version` 必须是合法 SemVer：
+将源码保存为与配置同级的 `SKILL.md` 或 `SKILL.source.md`。Loom 以 frontmatter 中的 `name` 命名产物目录，`metadata.version` 必须是合法 SemVer：
 
 ```markdown
 ---
@@ -46,6 +45,7 @@ Inspect the changes in {{PROJECT_NAME}}.
 
 ```bash
 loom build                      # 构建全部 Skill
+loom build --config build.json  # 使用指定配置
 loom build --skill pr-review    # 只构建一个
 loom build --out ./custom-dist  # 覆盖输出目录
 loom build --check              # 只校验现有产物，不写盘
@@ -64,32 +64,56 @@ loom --help
 
 ## 配置
 
-单一入口 `loom.config.ts`（也接受 `.mts` / `.js` / `.mjs`），在 `process.cwd()` 下自动探测。相对路径统一以配置文件所在目录为基准。
+默认在当前目录按 `loom.config.json`、`loom.config.ts`、`loom.config.mts`、`loom.config.js`、`loom.config.mjs` 的顺序选择第一份配置。用 `--config <path>` 可指定任意受支持的配置文件名，参数相对于当前目录。源码路径、输出目录、`--out` 和其他配置内的相对路径以配置文件所在目录为基准。
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `skills` | | 显式列出非空 `{ name, source, entry? }[]`，`name` 唯一且匹配 `^[a-z0-9][a-z0-9-]*$` |
-| `skillsPath` | | 匹配 Skill 入口文件的 glob，以配置目录为基准，与 `skills` 互斥 |
+| `skillsPath` | | Skill 入口文件路径或 glob，以配置目录为基准，与 `skills` 互斥 |
 | `exclude` | | 复制资源时排除的 glob 列表，路径相对于每个 Skill 源码目录 |
-| `output` | | 输出目录，默认 `.`，产物位于 `skills/` |
+| `output` | | 相对于配置文件所在目录，默认 `.`，产物位于 `<output>/skills/<name>/` |
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
 | `environment` | | 默认 `false`，开启后每个入口插入环境探测指引；可传 `{ skills?, content? }` |
 | `interaction` | | 默认 `false`，开启后每个入口插入交互规则；可传 `{ skills?, content? }` |
 | `injections.metadata` | | `{ skills?, path, value }[]`，`value` 必须可 JSON 序列化 |
-| `plugins` | | `LoomPlugin` 实例数组 |
+| `lint` | | 默认启用产物检查，可传检查选项或用 `false` 关闭 |
+| `plugins` | | JSON 使用[插件声明](#json-插件)，JS/TS 使用 `LoomPlugin` 实例数组 |
 | `replacements` | | `{ search, replace, flags?, skills?, files? }[]` |
 
 校验由 zod 完成，根对象与各配置项均为 `strict`——**未知字段直接报错**，配置拼写错误不会静默通过。`defineConfig` 同时支持同步配置、`Promise` 和返回二者的函数（异步配置为实验性能力）。
 
-省略 `skills` 和 `skillsPath` 时，`loadConfig` 读取约定目录中的入口，并以子目录名作为 Skill 名。使用 `skillsPath: 'packages/*/SKILL.source.md'` 等 glob 时，从匹配文件的 frontmatter 读取 `name`，以文件所在目录作为源码目录。找不到匹配入口时会报错。显式列出 `skills` 时，`entry` 默认读取 `SKILL.md`。`injections`、`replacements`、`installDoc`、`environment` 和 `interaction` 引用的 Skill 名必须出现在最终列表中。
+省略 `skills` 和 `skillsPath` 时，Loom 只检查配置文件所在目录。优先选择 `SKILL.source.md`，缺少该文件时读取 `SKILL.md`，并以 frontmatter 的 `name` 作为 Skill 名。`--config` 指向其他目录时，也按该配置文件所在目录查找。
+
+`skillsPath` 可以指定单个文件（如 `authoring/review/SKILL.md`）或 glob（如 `packages/*/SKILL.md`）。Loom 从匹配文件的 frontmatter 获取 `name`，以文件所在目录作为源码目录。也可用 `skills` 显式列出多个源码目录，`entry` 省略时读取 `SKILL.md`。`injections`、`replacements`、`installDoc`、`environment` 和 `interaction` 引用的 Skill 名必须出现在最终列表中。
+
+原先依赖默认扫描 `src/skills/` 的项目可以设置 `"skillsPath": "src/skills/*/SKILL.source.md"`。
 
 `exclude` 的 glob 相对于每个 Skill 源码目录。命中的资源会从产物和源码哈希中排除，适合过滤子包的 `package.json` 和 `**/node_modules/**`。Loom 仍会读取入口文件并生成 `SKILL.md`，插件可通过 `onEmitFiles` 生成文件。
+
+入口与配置同级时，Loom 还会跳过配置文件本身、`.git`、`.loom-cache`、`node_modules` 和目录内的构建输出。使用默认输出时，`skills/` 目录用于存放产物。
 
 `replacements.flags` 可设置为 `g`、`i`、`gi` 或 `ig`；设置后 `search` 按正则表达式解释。未设置时按普通字符串替换。
 
 `injections.metadata` 将 JSON 值按点号路径写入 `metadata.loom.injections`，值原样写入。
+
+### JSON 插件
+
+用 `name` 和 `options` 调用 Loom 自带的插件工厂。可用名称为 `check-updates`、`environment`、`install-doc`、`interaction`、`lint`、`prefix` 和 `suffix`。选项与对应 JS/TS 工厂的入参一致。
+
+```json
+{
+  "skillsPath": "authoring/*/SKILL.md",
+  "output": "dist",
+  "installDoc": false,
+  "plugins": [
+    { "name": "prefix", "options": { "content": ["先确认项目约定。"] } }
+  ]
+}
+```
+
+自定义插件可用 `{ "module": "./plugins/review.mjs", "export": "review", "options": { "strict": true } }` 引用。模块路径相对于配置文件，也可填写已安装且能从配置目录解析的 npm 包名。省略 `export` 时使用默认导出。导出可以是插件实例，也可以是返回插件实例的同步或异步工厂。工厂接收 `options`，插件实例直接注册。构建会执行这些模块中的代码，请仅引用信任的模块。
 
 ## 安装文档
 
@@ -190,6 +214,8 @@ await build(config, { skill: 'pr-review' });
 
 const hashes = await hashFiles('dist');     // { 相对路径: sha256 }
 ```
+
+用 `loadConfig(cwd, configPath)` 加载指定配置文件，`configPath` 相对于 `cwd`。
 
 `build(config, options)` 的选项：
 

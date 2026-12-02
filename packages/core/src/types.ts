@@ -36,6 +36,7 @@ export type LoadedConfig = LoomConfig & {
   skills: NonNullable<LoomConfig['skills']>;
   output: string;
   rootDir: string;
+  configFile?: string;
 };
 export interface Logger {
   info(message: string): void;

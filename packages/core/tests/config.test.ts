@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { defineConfig, loadConfig } from '../src/config';
-import { build } from '../src/pipeline';
+import { build, hashFiles } from '../src/pipeline';
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -22,41 +22,49 @@ describe('configuration', () => {
       expect(config.output).toBe('.');
     }
   });
-  it('discovers and builds direct Skill source entries when skills is omitted', async () => {
+  it('prefers the source entry next to the config and builds without copying workspace files', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
     roots.push(root);
-    await writeFile(
-      path.join(root, 'loom.config.mjs'),
-      "export default {installDoc: {skills: ['alpha'], source: 'https://example.test/skills/{{name}}'}};",
-    );
-    for (const name of ['zeta', 'alpha']) {
-      const source = path.join(root, 'src/skills', name);
-      await mkdir(source, { recursive: true });
+    await writeFile(path.join(root, 'loom.config.json'), '{"installDoc":false}');
+    for (const [entry, title] of [
+      ['SKILL.source.md', 'Preferred'],
+      ['SKILL.md', 'Fallback'],
+    ] as const) {
       await writeFile(
-        path.join(source, 'SKILL.source.md'),
-        '---\nname: ' + name + '\nmetadata:\n  version: 1.0.0\n---\n\n# Skill\n',
+        path.join(root, entry),
+        '---\nname: alpha\nmetadata:\n  version: 1.0.0\n---\n\n# ' + title + '\n',
       );
     }
-    for (const file of ['notes/README.md', 'legacy/SKILL.md', 'group/nested/SKILL.source.md']) {
-      const location = path.join(root, 'src/skills', file);
+    for (const file of ['.git/config', 'node_modules/helper/index.js', 'references/notes.txt']) {
+      const location = path.join(root, file);
       await mkdir(path.dirname(location), { recursive: true });
-      await writeFile(location, 'Ignored');
+      await writeFile(location, 'Example');
     }
     const config = await loadConfig(root);
-    expect(config.skills).toEqual([
-      { name: 'alpha', source: 'src/skills/alpha', entry: 'SKILL.source.md' },
-      { name: 'zeta', source: 'src/skills/zeta', entry: 'SKILL.source.md' },
+    expect(config.skills).toEqual([{ name: 'alpha', source: '.', entry: 'SKILL.source.md' }]);
+    const output = path.join(root, 'skills', 'alpha');
+    await build(config);
+    expect(Object.keys(await hashFiles(output)).sort()).toEqual([
+      'SKILL.md',
+      'references/notes.txt',
     ]);
-    await build(config, { skill: 'alpha' });
-    await expect(readFile(path.join(root, 'skills/alpha/SKILL.md'), 'utf8')).resolves.toContain(
-      'name: alpha',
-    );
-    await expect(readFile(path.join(root, 'skills/alpha/SKILL.source.md'))).rejects.toMatchObject({
-      code: 'ENOENT',
-    });
-    await expect(readFile(path.join(root, 'skills/zeta/SKILL.md'))).rejects.toMatchObject({
-      code: 'ENOENT',
-    });
+    await expect(readFile(path.join(output, 'SKILL.md'), 'utf8')).resolves.toContain('# Preferred');
+    await build(config);
+    await build(config, { check: true });
+    expect(Object.keys(await hashFiles(output)).sort()).toEqual([
+      'SKILL.md',
+      'references/notes.txt',
+    ]);
+    await rm(path.join(root, 'SKILL.source.md'));
+    const fallback = await loadConfig(root);
+    expect(fallback.skills).toEqual([{ name: 'alpha', source: '.', entry: 'SKILL.md' }]);
+    await build(fallback);
+    await expect(readFile(path.join(output, 'SKILL.md'), 'utf8')).resolves.toContain('# Fallback');
+    await expect(readFile(path.join(root, 'SKILL.md'), 'utf8')).resolves.toContain('# Fallback');
+
+    const out = 'output [custom]';
+    await build(fallback, { out });
+    await build(fallback, { out, check: true });
   });
   it('reports missing conventional sources and validates scopes after discovery', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
@@ -65,10 +73,18 @@ describe('configuration', () => {
       path.join(root, 'loom.config.mjs'),
       "export default {installDoc: {skills: ['missing']}};",
     );
-    await expect(loadConfig(root)).rejects.toThrow('Expected src/skills/<name>/SKILL.source.md');
     const source = path.join(root, 'src/skills/demo');
     await mkdir(source, { recursive: true });
     await writeFile(path.join(source, 'SKILL.source.md'), '# Skill');
+    await expect(loadConfig(root)).rejects.toThrow(
+      'Expected SKILL.source.md or SKILL.md next to the config file',
+    );
+    await writeFile(path.join(root, 'SKILL.source.md'), '---\nname: 42\n---\n\n# Skill\n');
+    await writeFile(path.join(root, 'SKILL.md'), '---\nname: demo\n---\n\n# Skill\n');
+    await expect(loadConfig(root)).rejects.toThrow(
+      'SKILL.source.md: invalid or missing frontmatter name',
+    );
+    await rm(path.join(root, 'SKILL.source.md'));
     await expect(loadConfig(root)).rejects.toThrow('Unknown skill: missing');
   });
   it('builds skillsPath matches using each entry name and source directory', async () => {
@@ -180,6 +196,103 @@ describe('configuration', () => {
         ],
       }),
     ).toThrow('unique');
+  });
+  it('prefers JSON by default and accepts an explicit config path', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
+    roots.push(root);
+    await writeFile(
+      path.join(root, 'loom.config.mjs'),
+      "export default { skills: [{ name: 'demo', source: 'src' }], output: 'js' };",
+    );
+    const json = path.join(root, 'loom.config.json');
+    await writeFile(json, '{"skills":[{"name":"demo","source":"src"}],"output":"json"}');
+    await expect(loadConfig(root)).resolves.toMatchObject({ output: 'json' });
+    await expect(loadConfig(root, 'loom.config.mjs')).resolves.toMatchObject({ output: 'js' });
+    await writeFile(json, '{');
+    await expect(loadConfig(root)).rejects.toThrow(/loom\.config\.json.*SyntaxError/);
+  });
+  it('builds from an explicit JSON file with official and local plugin declarations', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
+    roots.push(root);
+    const configDir = path.join(root, 'config');
+    const source = path.join(root, 'authoring', 'draft');
+    await mkdir(configDir);
+    await mkdir(source, { recursive: true });
+    const file = path.join(source, 'SKILL.md');
+    const markdown = '---\nname: demo\nmetadata:\n  version: 1.0.0\n---\n\n# Demo\n\nOld.\n';
+    await writeFile(file, markdown);
+    await writeFile(path.join(source, 'draft.txt'), 'Excluded');
+    await writeFile(
+      path.join(configDir, 'local.ts'),
+      `export const create = async (options: { text: string }) => ({
+        name: 'local',
+        apply: (api) => api.onEmitFiles((ctx) => ctx.emit('result.txt', options.text)),
+      });`,
+    );
+    await writeFile(
+      path.join(configDir, 'build.json'),
+      JSON.stringify({
+        skillsPath: '../authoring/draft/SKILL.md',
+        output: 'dist',
+        baseUrl: 'https://example.test/skills/{{name}}/',
+        exclude: ['draft.txt'],
+        variables: { PROJECT: 'Loom' },
+        installDoc: false,
+        environment: { skills: ['demo'], content: 'Detect the environment.' },
+        interaction: { skills: ['demo'], content: 'Wait for an answer.' },
+        injections: { metadata: [{ path: 'section', value: ['demo'] }] },
+        lint: false,
+        plugins: [
+          { name: 'prefix', options: { content: ['First prefix.'] } },
+          { name: 'prefix', options: { content: ['Second prefix.'] } },
+          { name: 'suffix', options: { content: ['Final note.'] } },
+          { name: 'check-updates' },
+          { module: './local.ts', export: 'create', options: { text: 'A local plugin ran.' } },
+        ],
+        replacements: [{ search: 'Old', replace: '{{PROJECT}}' }],
+      }),
+    );
+
+    const config = await loadConfig(root, 'config/build.json');
+    expect(config.rootDir).toBe(configDir);
+    expect(config.skills).toEqual([
+      { name: 'demo', source: '../authoring/draft', entry: 'SKILL.md' },
+    ]);
+    await build(config);
+    const output = path.join(configDir, 'dist', 'skills', 'demo');
+    const result = await readFile(path.join(output, 'SKILL.md'), 'utf8');
+    expect(result).toMatch(/First prefix\.[\s\S]*Second prefix\./);
+    expect(result).toContain('Final note.');
+    expect(result).toContain('Detect the environment.');
+    expect(result).toContain('Wait for an answer.');
+    expect(result).toContain('Loom.');
+    expect(result).toContain('section:');
+    await expect(
+      readFile(path.join(output, 'scripts/check-updates.mjs'), 'utf8'),
+    ).resolves.toBeTruthy();
+    await expect(readFile(path.join(output, 'result.txt'), 'utf8')).resolves.toBe(
+      'A local plugin ran.',
+    );
+    await expect(readFile(path.join(output, 'draft.txt'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    await expect(readFile(file, 'utf8')).resolves.toBe(markdown);
+  });
+  it('reports invalid JSON plugin declarations and missing exports', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));
+    roots.push(root);
+    const file = path.join(root, 'loom.config.json');
+    const config = { skills: [{ name: 'demo', source: 'src' }] };
+    await writeFile(file, JSON.stringify({ ...config, plugins: [{ name: 'unknown' }] }));
+    await expect(loadConfig(root)).rejects.toThrow(/loom\.config\.json[\s\S]*"plugins"/);
+    await writeFile(path.join(root, 'local.mjs'), 'export default { name: "local", apply() {} };');
+    await writeFile(
+      file,
+      JSON.stringify({ ...config, plugins: [{ module: './local.mjs', export: 'missing' }] }),
+    );
+    await expect(loadConfig(root)).rejects.toThrow(
+      'plugins[0] (./local.mjs): Error: Missing plugin export: missing',
+    );
   });
   it('rejects fixed placement settings outside plugins', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'loom-config-'));

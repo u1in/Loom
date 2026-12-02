@@ -1,5 +1,7 @@
 # @u1in/loom-plugin-prefix
 
+Loom 的 JSON 配置可在 `plugins` 中使用 `{ "name": "prefix", "options": { "content": ["先确认项目约定。"] } }`。
+
 在 Skill 入口的第一个标题后注入 Markdown。没有标题时，内容紧跟 frontmatter。
 
 ```ts

@@ -20,31 +20,24 @@ Loom 把 Markdown 源码构建成可独立安装的 Agent Skills。说明和资�
 ## Loom 能做什么
 
 - **复用 Markdown**：把通用步骤原位展开到指定位置，或随 Skill 打包成按需阅读的引用文件。
-- **自定义产物**：用 TypeScript 配置变量、替换规则和元数据，也可以用插件统一添加头尾内容。
+- **自定义产物**：配置变量、替换规则和元数据，也可以用插件统一添加头尾内容。
 - **检查构建结果**：发现未替换的占位符、失效的本地链接、超出预算的内容和未被引用的文档。
 - **生成独立 Skill**：把标准的 `SKILL.md`、安装说明和资源打包成可直接交给 `npx skills` 安装的目录。
 
 ## 快速开始
 
-需要 Node.js 20 或更高版本。在你的 Skill 项目中安装 Loom：
+需要 Node.js 20 或更高版本和 npm。可以直接用 `npx` 运行 Loom，项目无需添加依赖或创建 `package.json`。
 
-```bash
-pnpm add -D @u1in/loom-core
+在项目根目录创建 `loom.config.json`。
+
+```json
+{
+  "variables": { "PROJECT_NAME": "MyProject" },
+  "installDoc": false
+}
 ```
 
-在项目根目录创建 `loom.config.ts`，设置输出目录和项目名称。
-
-```ts
-import { defineConfig } from '@u1in/loom-core';
-
-export default defineConfig({
-  output: 'dist',
-  variables: { PROJECT_NAME: 'MyProject' },
-  installDoc: false, // 还没有发布地址，先不生成 INSTALL.md
-});
-```
-
-将 Skill 源码保存为 `src/skills/pr-review/SKILL.source.md`。
+将 Skill 源码保存为与配置同级的 `SKILL.source.md` 或 `SKILL.md`。两个文件都存在时，Loom 优先读取 `SKILL.source.md`。
 
 ```md
 ---
@@ -62,18 +55,33 @@ Inspect the changes in {{PROJECT_NAME}} and report actionable findings.
 运行构建命令。
 
 ```bash
-pnpm exec loom build
+npx --yes @u1in/loom-core build
 ```
 
-生成的 `dist/skills/pr-review/` 里是处理好的 `SKILL.md`。同一源码目录下的 `references/`、脚本和其他资源也会一并复制。
+默认在配置文件所在目录生成 `skills/pr-review/SKILL.md`。同一源码目录下的 `references/`、脚本和其他资源也会一并复制。
+
+用 `skill-release` 分支分发时，将生成的 `skills/` 发布到该分支。源码和产物可以都叫 `SKILL.md`，由目录和分支区分。
 
 可以直接安装这个本地产物。
 
 ```bash
-npx skills add ./dist/skills/pr-review
+npx skills add ./skills/pr-review
 ```
 
 准备好发布地址后，把 `installDoc: false` 换成 `baseUrl`（或直接配 `installDoc.source`），构建会在同一目录额外生成 `INSTALL.md`；如果 Skill 自带 `README.md`，构建还会在这份 README 的首个标题后插入一句话安装指令。
+
+## CLI 和配置
+
+`loom build` 会在运行命令的当前目录依次查找 `loom.config.json`、`loom.config.ts`、`loom.config.mts`、`loom.config.js` 和 `loom.config.mjs`，使用找到的第一份配置。配置位于其他目录，或使用自定义文件名时，可以显式指定。
+
+```bash
+npx --yes @u1in/loom-core build --config ./authoring/build.json
+```
+
+`--config` 的路径相对于当前目录。上例会在 `authoring/` 查找默认 Skill 入口，并在省略 `output` 时写入 `authoring/skills/<name>/SKILL.md`。配置内的相对路径和 `--out` 都以配置文件所在目录为基准。
+
+- 源码在其他目录时，可将 `skillsPath` 设为单个文件路径或 glob。原先依赖自动扫描 `src/skills/` 的项目可显式设置 `"skillsPath": "src/skills/*/SKILL.source.md"`。
+- 需要分别指定多个 Skill 的源码目录和入口时，使用 `skills` 列表。可用字段和 JSON 插件写法见 [Core 配置](packages/core/README.md#配置)。
 
 ## 复用共享内容
 
@@ -89,10 +97,14 @@ npx skills add ./dist/skills/pr-review
 
 ## 构建与检查
 
+表中的 `loom` 是 CLI 命令名。直接运行时，可将它换成 `npx --yes @u1in/loom-core`。通过 pnpm 安装到项目后，可用 `pnpm exec loom`。
+
 | 命令 | 用途 |
 | --- | --- |
 | `loom build` | 构建全部 Skill |
+| `loom build --config ./build.json` | 使用指定的配置文件 |
 | `loom build --skill pr-review` | 只构建指定 Skill |
+| `loom build --out ./dist` | 输出到配置文件所在目录的 `dist/skills/` |
 | `loom build --check` | 不写盘，比较现有产物与当前源码 |
 | `loom build --check-determinism` | 连续构建两次并比较产物哈希 |
 
@@ -102,13 +114,13 @@ npx skills add ./dist/skills/pr-review
 
 | 包 | 用途 | 如何使用 |
 | --- | --- | --- |
-| [@u1in/loom-core](packages/core/README.md) | 提供 `loom` 命令、TypeScript 配置、Skill 构建和插件 API。 | 安装此包即可开始构建。 |
+| [@u1in/loom-core](packages/core/README.md) | 提供 `loom` 命令、JSON/JS/TS 配置、Skill 构建和插件 API。 | 直接用 `npx` 运行，或安装到项目。 |
 | [@u1in/loom-lint](packages/lint/README.md) | 检查占位符、失效链接、字节预算和未引用的文档，并提供结构化诊断 API。 | Core 构建时默认启用，也可通过 API 独立检查已有产物。 |
 | [@u1in/loom-plugin-install-doc](packages/plugin-install-doc/README.md) | 生成通用安装流程 `INSTALL.md`，并把一句话安装指令插进 Skill 已有的 `README.md`，支持配置安装来源和模板。 | Core 默认启用，通过 `installDoc` 配置；需要能从 `baseUrl` 推导或显式提供 `source`。 |
-| [@u1in/loom-plugin-check-updates](packages/plugin-check-updates/README.md) | 构建期在产物里写入只读的版本检查脚本，并在入口提示执行前比对上游版本。 | 按需安装，在 `plugins` 中注册 `checkUpdates()`；需要 `baseUrl` 或显式 `source`。 |
+| [@u1in/loom-plugin-check-updates](packages/plugin-check-updates/README.md) | 构建期在产物里写入只读的版本检查脚本，并在入口提示执行前比对上游版本。 | 在 JSON 的 `plugins` 中声明 `check-updates`，需要 `baseUrl` 或显式 `source`。 |
 | [@u1in/loom-plugin-environment](packages/plugin-environment/README.md) | 在入口插入环境探测指引：系统、发行版、shell 与路径根，先确认再执行。 | 按需开启，配置 `environment: true` 或注册 `environmentPlugin()`；默认关闭。 |
 | [@u1in/loom-plugin-interaction](packages/plugin-interaction/README.md) | 在入口插入交互规则：何时必须问、提问后阻塞到拿到真实答复。 | 按需开启，配置 `interaction: true` 或注册 `interactionPlugin()`；默认关闭。 |
-| [@u1in/loom-plugin-prefix](packages/plugin-prefix/README.md) | 在 Skill 正文首个标题后插入预检或公共说明。 | 按需安装，在 `plugins` 中注册 `prefixPlugin()`。 |
-| [@u1in/loom-plugin-suffix](packages/plugin-suffix/README.md) | 在 Skill 正文末尾添加汇报要求或收尾步骤。 | 按需安装，在 `plugins` 中注册 `suffixPlugin()`。 |
+| [@u1in/loom-plugin-prefix](packages/plugin-prefix/README.md) | 在 Skill 正文首个标题后插入预检或公共说明。 | 在 JSON 的 `plugins` 中声明 `prefix`。 |
+| [@u1in/loom-plugin-suffix](packages/plugin-suffix/README.md) | 在 Skill 正文末尾添加汇报要求或收尾步骤。 | 在 JSON 的 `plugins` 中声明 `suffix`。 |
 
 构建配置和产物示例见 [完整示例项目](examples/demo-repo/README.md)。

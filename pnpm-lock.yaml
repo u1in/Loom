@@ -68,6 +68,9 @@ importers:
       '@u1in/loom-lint':
         specifier: workspace:^
         version: link:../lint
+      '@u1in/loom-plugin-check-updates':
+        specifier: workspace:^
+        version: link:../plugin-check-updates
       '@u1in/loom-plugin-environment':
         specifier: workspace:^
         version: link:../plugin-environment
@@ -77,6 +80,12 @@ importers:
       '@u1in/loom-plugin-interaction':
         specifier: workspace:^
         version: link:../plugin-interaction
+      '@u1in/loom-plugin-prefix':
+        specifier: workspace:^
+        version: link:../plugin-prefix
+      '@u1in/loom-plugin-suffix':
+        specifier: workspace:^
+        version: link:../plugin-suffix
       cac:
         specifier: ^6.7.14
         version: 6.7.14

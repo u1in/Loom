@@ -52,6 +52,22 @@ const safePath = (p: string) => {
   return normalized;
 };
 const applies = (skills: string[] | undefined, name: string) => !skills || skills.includes(name);
+const isWithin = (relative: string) =>
+  relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+const rootSourceIgnores = (config: LoadedConfig, outputs: string[], skillName: string) => {
+  const ignore = ['.git', '.loom-cache', '**/node_modules'];
+  if (config.configFile) ignore.push(fg.escapePath(path.basename(config.configFile)));
+  for (const output of outputs) {
+    const generated = [output, path.join(output, 'skills'), path.join(output, 'skills', skillName)]
+      .map((directory) => path.relative(config.rootDir, directory))
+      .find((relative) => relative && isWithin(relative));
+    if (generated) {
+      const pattern = fg.convertPathToPattern(generated);
+      ignore.push(pattern, pattern + '/**');
+    }
+  }
+  return ignore;
+};
 const globMatch = (file: string, patterns?: string[]) =>
   !patterns || picomatch(patterns, { dot: true })(file);
 const reserved = (fm: Record<string, unknown>) => {
@@ -81,20 +97,10 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
   if (options.checkDeterminism) {
     const temp = await mkdtemp(path.join(os.tmpdir(), 'loom-'));
     try {
-      await build(options.reloadConfig ? await options.reloadConfig() : config, {
-        ...options,
-        checkDeterminism: false,
-        check: false,
-        skipCache: true,
-        out: path.join(temp, 'a'),
-      });
-      await build(options.reloadConfig ? await options.reloadConfig() : config, {
-        ...options,
-        checkDeterminism: false,
-        check: false,
-        skipCache: true,
-        out: path.join(temp, 'b'),
-      });
+      const buildOptions = { ...options, check: false, skipCache: true };
+      const reloadConfig = options.reloadConfig ?? (() => config);
+      await buildSkills(await reloadConfig(), buildOptions, path.join(temp, 'a'));
+      await buildSkills(await reloadConfig(), buildOptions, path.join(temp, 'b'));
       const a = await hashFiles(path.join(temp, 'a')),
         b = await hashFiles(path.join(temp, 'b'));
       const diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
@@ -107,7 +113,18 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       await rm(temp, { recursive: true, force: true });
     }
   }
-  const output = path.resolve(config.rootDir, options.out ?? config.output);
+  await buildSkills(config, options);
+};
+
+const buildSkills = async (
+  config: LoadedConfig,
+  options: BuildOptions,
+  temporaryOutput?: string,
+): Promise<void> => {
+  const configuredOutput = path.resolve(config.rootDir, config.output);
+  const requestedOutput =
+    options.out === undefined ? configuredOutput : path.resolve(config.rootDir, options.out);
+  const output = temporaryOutput ?? requestedOutput;
   const plugins = validatePlugins(config.plugins ?? []);
   const logger = {
     info: (m: string) => console.log(m),
@@ -260,16 +277,10 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
       throw new Error(skill.name + ': invalid source entry: ' + entry);
     const sourceRelative = path.relative(source, target);
     const targetRelative = path.relative(target, source);
+    const isRootSource = path.relative(config.rootDir, source) === '';
     if (
       !options.check &&
-      (!sourceRelative ||
-        (!sourceRelative.startsWith('..' + path.sep) &&
-          sourceRelative !== '..' &&
-          !path.isAbsolute(sourceRelative)) ||
-        !targetRelative ||
-        (!targetRelative.startsWith('..' + path.sep) &&
-          targetRelative !== '..' &&
-          !path.isAbsolute(targetRelative)))
+      (isWithin(targetRelative) || (!isRootSource && isWithin(sourceRelative)))
     ) {
       throw new Error(skill.name + ': source and output directories overlap');
     }
@@ -374,7 +385,12 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
         onlyFiles: true,
         dot: true,
         followSymbolicLinks: false,
-        ignore: config.exclude,
+        ignore: isRootSource
+          ? [
+              ...(config.exclude ?? []),
+              ...rootSourceIgnores(config, [configuredOutput, requestedOutput], skill.name),
+            ]
+          : config.exclude,
       })
     )
       .filter((file) => file !== entry && file !== 'SKILL.md')

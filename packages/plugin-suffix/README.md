@@ -1,5 +1,7 @@
 # @u1in/loom-plugin-suffix
 
+Loom 的 JSON 配置可在 `plugins` 中使用 `{ "name": "suffix", "options": { "content": ["完成后汇报结果。"] } }`。
+
 按 `content` 的声明顺序，把 Markdown 追加到 Skill 入口末尾。可以按 Skill 限定作用范围；与 `@u1in/loom-plugin-prefix` 不同，这里不提供 `headingShift`，标题层级按原样保留。
 
 ```ts

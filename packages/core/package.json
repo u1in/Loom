@@ -30,9 +30,12 @@
   },
   "dependencies": {
     "@u1in/loom-lint": "workspace:^",
+    "@u1in/loom-plugin-check-updates": "workspace:^",
     "@u1in/loom-plugin-environment": "workspace:^",
     "@u1in/loom-plugin-install-doc": "workspace:^",
     "@u1in/loom-plugin-interaction": "workspace:^",
+    "@u1in/loom-plugin-prefix": "workspace:^",
+    "@u1in/loom-plugin-suffix": "workspace:^",
     "cac": "^6.7.14",
     "fast-glob": "^3.3.3",
     "jiti": "^2.4.2",
