@@ -1,21 +1,19 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/loom-logo-dark.svg" />
-    <img src="brand/loom-logo-light.svg" width="128" height="128" alt="Loom Logo" />
+    <img src="brand/loom-logo-light.svg" width="144" height="144" alt="Loom Logo" />
   </picture>
 </p>
 
-<h1 align="center">Loom</h1>
+<h1 align="center">织机·Loom</h1>
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/@u1in/loom-core"><img alt="npm version" src="https://img.shields.io/npm/v/%40u1in%2Floom-core?style=flat-square&amp;logo=npm&amp;logoColor=FF6B35&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://www.npmjs.com/package/@u1in/loom-core"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40u1in%2Floom-core?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://github.com/u1in/loom/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/u1in/loom?style=flat-square&amp;logo=github&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://github.com/u1in/loom/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/u1in/loom?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/u1in/loom?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://github.com/u1in/loom/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/u1in/loom/ci.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;label=CI&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://nodejs.org/"><img alt="Node.js 20 or higher" src="https://img.shields.io/badge/Node.js-%3E%3D20-52525B?style=flat-square&amp;logo=nodedotjs&amp;labelColor=18181B" /></a>
-</p>
+[![npm version](https://img.shields.io/npm/v/%40u1in%2Floom-core?logo=npm)](https://www.npmjs.com/package/@u1in/loom-core)
+[![npm downloads](https://img.shields.io/npm/dm/%40u1in%2Floom-core?logo=npm)](https://www.npmjs.com/package/@u1in/loom-core)
+[![GitHub stars](https://img.shields.io/github/stars/u1in/loom?logo=github)](https://github.com/u1in/loom/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/u1in/loom)](https://github.com/u1in/loom/issues)
+[![MIT License](https://img.shields.io/github/license/u1in/loom)](LICENSE)
+[![CI status](https://github.com/u1in/loom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/u1in/loom/actions/workflows/ci.yml)
+[![Node.js 20 or higher](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
 Loom 把 Markdown 源码构建成可独立安装的 Agent Skills。说明和资源可以在多个 Skill 之间复用，变量按项目替换，产物在分发前统一检查。
 
