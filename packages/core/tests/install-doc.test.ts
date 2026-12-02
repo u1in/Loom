@@ -37,6 +37,7 @@ const fixture = async (installDoc?: LoadedConfig['installDoc']) => {
 describe('installDoc build', () => {
   it.each([
     [undefined, 'skill-release'],
+    [true, 'skill-release'],
     [{ branch: 'publish/skills' }, 'publish/skills'],
   ] as const)(
     'emits INSTALL.md and prefixes the readme with the branch configured by %j',
@@ -63,8 +64,27 @@ describe('installDoc build', () => {
     },
   );
 
+  it.each([undefined, true, { skills: ['demo'] }])(
+    'silently skips install docs without an install source (%j)',
+    async (options) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { root, config } = await fixture(options);
+      config.baseUrl = undefined;
+      const readme = '# demo\n\n作者写的说明。\n';
+      await writeFile(path.join(root, 'src/README.md'), readme);
+      await build(config);
+      const output = path.join(root, 'dist/skills/demo');
+      await expect(readFile(path.join(output, 'SKILL.md'), 'utf8')).resolves.toContain('# Demo');
+      await expect(readFile(path.join(output, 'INSTALL.md'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+      await expect(readFile(path.join(output, 'README.md'), 'utf8')).resolves.toBe(readme);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
+
   it('omits the generated document after disabling installDoc', async () => {
-    const { root, config } = await fixture();
+    const { root, config } = await fixture(true);
     const file = path.join(root, 'dist/skills/demo/INSTALL.md');
     const readme = path.join(root, 'dist/skills/demo/README.md');
     await writeFile(path.join(root, 'src/README.md'), '# demo\n\n作者写的说明。\n');
@@ -78,12 +98,21 @@ describe('installDoc build', () => {
     await build(config, { check: true });
   });
 
-  it('rejects the build when the install source is unknown', async () => {
+  it('reports a configured baseUrl that cannot be used to derive the install source', async () => {
     const { config } = await fixture({ skills: ['demo'] });
-    config.baseUrl = undefined;
+    config.baseUrl = 'https://cdn.example.test/skills/{{name}}/';
     await expect(build(config)).rejects.toThrow(
       'demo: install source is unknown, set installDoc.source to provide it',
     );
+  });
+
+  it('generates an install doc from installDoc.source without baseUrl', async () => {
+    const { root, config } = await fixture({ source: 'https://example.test/skills/{{name}}' });
+    config.baseUrl = undefined;
+    await build(config);
+    await expect(
+      readFile(path.join(root, 'dist/skills/demo/INSTALL.md'), 'utf8'),
+    ).resolves.toContain(prompt('https://example.test/skills/demo'));
   });
 
   it.each([undefined, true, false])(
@@ -171,7 +200,7 @@ describe('installDoc build', () => {
   });
 
   it('leaves a skill without a readme alone', async () => {
-    const { root, config } = await fixture();
+    const { root, config } = await fixture(true);
     await build(config);
     await expect(readFile(path.join(root, 'dist/skills/demo/README.md'))).rejects.toMatchObject({
       code: 'ENOENT',

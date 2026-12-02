@@ -80,6 +80,7 @@ export const installDoc = (input: InstallDocOptions = {}) => {
         const source = options.source
           ? ctx.interpolate(options.source)
           : deriveSource(ctx.baseUrl, options.branch);
+        if (!source && !ctx.baseUrl) return;
         if (!source)
           throw new Error(
             ctx.skillName + ': install source is unknown, set installDoc.source to provide it',

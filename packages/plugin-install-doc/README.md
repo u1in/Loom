@@ -5,7 +5,7 @@ Loom 的官方安装文档插件。它生成 `INSTALL.md`，并在作者已经�
 - `INSTALL.md`：通用安装流程。覆盖目录结构、交给 harness 的几条路径和确认清单，点名 Claude Code、Codex、Cursor、WorkBuddy 这类常见工具，但**不写死路径和命令**——查不到的信息让 harness 自己查文档，避免写出过时的安装步骤。
 - `README.md`：只在 Skill 源码里已有 README 时处理。在首个标题之后插入「安装」小节，一句话指令包在语言标注为 `text` 的代码块里，方便直接复制给 harness，下面一行指向 `INSTALL.md`。原有正文一个字不动；没有 README 就跳过，不替作者凭空造一个。
 
-在 Loom 中，`installDoc: true` 或省略该配置都会自动注册本插件；在 `plugins` 里显式注册时以你的配置为准。要显式注册，先安装：
+在 Loom 中，配置 `baseUrl` 时默认注册本插件。也可通过 `installDoc: true` 或选项对象启用。`plugins` 里显式注册的实例优先。显式注册需要安装此包。
 
 ```bash
 pnpm add -D @u1in/loom-plugin-install-doc
@@ -23,7 +23,7 @@ export default defineConfig({
 
 显式插件优先于自动注册。插件选项与 Core 的 `installDoc` 配置对象一致，包含 `file`、`readme`、`branch`、`source`、`template`、`text` 和 `skills`。
 
-`branch` 设置 Skill 发布分支，默认是 `skill-release`。插件从 GitHub 或 GitLab 的 raw `baseUrl` 读取仓库和 Skill 目录，再用该分支生成安装链接。显式配置的 `source` 优先；两者都拿不到安装链接时构建报错，因为一句话指令必须带链接。
+`branch` 设置 Skill 发布分支，默认是 `skill-release`。插件从 GitHub 或 GitLab 的 raw `baseUrl` 推导安装链接，显式配置的 `source` 优先。省略 `baseUrl` 和 `source` 时静默跳过生成。已提供 `baseUrl` 但无法推导安装链接时，构建会提示配置 `source`。
 
 如果 `baseUrl` 使用另一个带 `/` 的分支，可在 `baseUrl` 中将分支名里的 `/` 编码为 `%2F`，以便插件识别 Skill 目录的起点。
 

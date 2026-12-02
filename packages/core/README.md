@@ -14,8 +14,7 @@ pnpm add -D @u1in/loom-core
 
 ```json
 {
-  "variables": { "PROJECT_NAME": "MyProject" },
-  "installDoc": false
+  "variables": { "PROJECT_NAME": "MyProject" }
 }
 ```
 
@@ -24,7 +23,7 @@ npx --yes @u1in/loom-core build
 # ✔ pr-review@1.0.0 → /path/to/project/skills/pr-review
 ```
 
-`installDoc: false` 关掉了安装文档生成：省略该字段时 Loom 会尝试产出 `INSTALL.md`，而这一步要求能从 `baseUrl` 推导或显式配置 `installDoc.source`，否则构建直接报错。
+本地构建可省略安装来源。需要生成安装文档时，配置 `baseUrl` 或 `installDoc.source`。
 
 将源码保存为与配置同级的 `SKILL.md` 或 `SKILL.source.md`。Loom 以 frontmatter 中的 `name` 命名产物目录，`metadata.version` 必须是合法 SemVer：
 
@@ -76,7 +75,7 @@ loom --help
 | `publish` | | `{ branch?, commitMessage? }`，供 `build --publish` 使用 |
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
-| `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
+| `installDoc` | | 有 `baseUrl` 时自动注册安装文档插件。可传选项对象指定 `source`，或用 `false` 关闭自动注册 |
 | `environment` | | 默认开启，每个入口插入环境探测指引。可传 `{ skills?, content? }` 或用 `false` 关闭 |
 | `interaction` | | 默认开启，每个入口插入交互规则。可传 `{ skills?, content? }` 或用 `false` 关闭 |
 | `checkUpdates` | | 配置 `baseUrl` 时默认生成只读更新检查脚本和入口提示。可传[选项对象](../plugin-check-updates/README.md#选项)设置 `source` 等字段，或用 `false` 关闭 |
@@ -111,7 +110,6 @@ loom --help
 {
   "skillsPath": "authoring/*/SKILL.md",
   "output": "dist",
-  "installDoc": false,
   "plugins": [
     { "name": "prefix", "options": { "content": ["先确认项目约定。"] } }
   ]
@@ -142,7 +140,7 @@ Loom 在临时目录构建全部 Skill 并运行产物比对，在发布提交�
 
 ## 安装文档
 
-Loom 默认启用官方安装文档插件。它生成 `INSTALL.md` 承载通用安装流程，并在 Skill 已有的 `README.md` 头部插入一句话安装指令（包在语言标注为 `text` 的代码块里，方便直接复制）；没有 README 就跳过，不替作者生成。`installDoc: true` 显式启用，`installDoc: false` 关闭自动注册。也可以安装并从 [@u1in/loom-plugin-install-doc](../plugin-install-doc/README.md) 导入 `installDoc()`：
+配置 `baseUrl` 时，Loom 自动注册官方安装文档插件。它生成 `INSTALL.md` 承载通用安装流程，并在 Skill 已有的 `README.md` 首个标题后插入一句话安装指令。`installDoc: true` 显式启用，`installDoc: false` 关闭自动注册。也可以安装插件后导入 `installDoc()`。 [安装文档插件](../plugin-install-doc/README.md)
 
 ```ts
 import { defineConfig } from '@u1in/loom-core';
@@ -157,7 +155,7 @@ export default defineConfig({
 显式插件优先于自动注册。插件工厂和顶层配置对象共用以下选项：
 
 - `branch` 设置 Skill 发布分支，默认是 `skill-release`。使用自动注册时可写 `installDoc: { branch: 'publish/skills' }`。Loom 从 GitLab 或 GitHub 的 raw `baseUrl` 读取仓库和 Skill 目录，再用该分支生成安装链接。
-- `source` 可覆盖推导结果，支持 `{{name}}` 等变量。**推导不出安装来源且没有显式配置 `source` 时，构建直接报错**，一句话指令必须带链接。
+- `source` 可覆盖推导结果，支持 `{{name}}` 等变量。省略 `baseUrl` 和 `source` 时静默跳过。已有 `baseUrl` 但无法推导安装链接时，配置 `source` 或关闭自动注册。
 - `file` 改 `INSTALL.md` 的文件名，`readme` 改要处理的 README 文件名，都必须是 Skill 根目录下的 `.md` 文件名；`readme: false` 关闭 README 处理。
 - `template` 指定 `INSTALL.md` 的模板文件，`text` 直接内联模板，二者互斥。模板支持 `{{name}}`、`{{skill}}`、`{{version}}`、`{{description}}`、`{{source}}` 与 `variables`。未定义变量原样保留并告警。
 - `skills` 限定生效范围。
@@ -324,7 +322,8 @@ const plugin: LoomPlugin = {
 | 插件 `apply` / transform / 钩子抛错 | 失败，错误含插件名、Skill 名与阶段 |
 | 插件修改保留字段 | 失败，提示被修改字段 |
 | `metadata.version` 非法 | 失败 |
-| 推导不出安装来源且没有 `installDoc.source` | 失败，提示配置 `source` 或关闭 `installDoc` |
+| 缺少 `baseUrl` 和安装来源 | 跳过安装文档生成和 README 安装指令 |
+| 已配置 `baseUrl`，但无法推导安装来源 | 失败，提示配置 `installDoc.source` |
 | 产物 Markdown 相对链接断开 | 失败，报出文件与链接 |
 | 源码变化但版本未变 | **仅告警**，退出码仍为 0 |
 | 未定义变量 | 仅告警，占位符原样保留 |

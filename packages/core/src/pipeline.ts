@@ -224,7 +224,7 @@ const buildSkills = async (
       },
     });
   const builtinPlugins: LoomPlugin[] = [];
-  const installOptions = config.installDoc ?? true;
+  const installOptions = config.installDoc ?? Boolean(config.baseUrl);
   if (
     installOptions !== false &&
     !plugins.some((plugin) => plugin.name === INSTALL_DOC_PLUGIN_NAME)

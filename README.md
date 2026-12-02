@@ -15,30 +15,35 @@
 [![CI status](https://github.com/u1in/loom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/u1in/loom/actions/workflows/ci.yml)
 [![Node.js 20 or higher](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-Loom 把 Markdown 源码构建成可独立安装的 Agent Skills。说明和资源可以在多个 Skill 之间复用，变量按项目替换，产物在分发前统一检查。
+把 Markdown 源码编织成可独立安装的 Agent Skills：说明和资源在多份 Skill 之间复用，变量按项目替换，产物在分发前统一检查。
 
-## Loom 能做什么
+## 特性
 
-- **复用 Markdown**：把通用步骤原位展开到指定位置，或随 Skill 打包成按需阅读的引用文件。
-- **自定义产物**：配置变量、替换规则和元数据，也可以用插件统一添加头尾内容。
-- **检查构建结果**：发现未替换的占位符、失效的本地链接、超出预算的内容和未被引用的文档。
-- **生成独立 Skill**：把标准的 `SKILL.md`、安装说明和资源打包成可直接交给 `npx skills` 安装的目录。
+- **一份源码，多处复用**：`<import>` 指令把公共 Markdown 原位展开，或随 Skill 打包成按需阅读的引用文件；同一文件多次引用只打包一份。
+- **产物可定制**：变量插值、字符串替换、metadata 注入，加上头尾注入与自定义插件，产物结构由配置决定。
+- **构建即检查**：占位符残留、失效的相对链接与锚点会阻断构建；字节预算和未被引用的文档按配置报告或阻断。
+- **默认注入发布所需内容**：安装文档、环境探测、交互规则和更新检查按开关自动写入产物，`--publish` 再把 `skills/` 快照提交到发布分支。
+- **确定性构建**：相同源码、配置与版本，产物逐字节一致，`--check` 和 `--check-determinism` 可直接进 CI。
+- **扩展点清晰**：插件 API 覆盖 AST 变换、metadata、产物发射与诊断，官方插件都在同一套 API 上实现。
 
 ## 快速开始
 
-需要 Node.js 20 或更高版本和 npm。可以直接用 `npx` 运行 Loom，项目无需添加依赖或创建 `package.json`。
+需要 Node.js 20 或更高版本。以下两种方式任选其一，产物一致。
 
-在项目根目录创建 `loom.config.json`。
+### 方式一：CLI（零安装）
 
+用 `npx` 直接运行，项目不需要安装依赖。
+
+#### 最简版本
+
+在空目录中创建下面两个文件。发布地址可以稍后配置。
+
+`loom.config.json`
 ```json
-{
-  "variables": { "PROJECT_NAME": "MyProject" },
-  "installDoc": false
-}
+{}
 ```
 
-将 Skill 源码保存为与配置同级的 `SKILL.source.md` 或 `SKILL.md`。两个文件都存在时，Loom 优先读取 `SKILL.source.md`。
-
+`SKILL.md`
 ```md
 ---
 name: pr-review
@@ -49,55 +54,189 @@ metadata:
 
 # PR Review
 
-Inspect the changes in {{PROJECT_NAME}} and report actionable findings.
+Inspect the staged changes and report actionable findings.
 ```
-
-运行构建命令。
 
 ```bash
 npx --yes @u1in/loom-core build
 ```
 
-默认在配置文件所在目录生成 `skills/pr-review/SKILL.md`。同一源码目录下的 `references/`、脚本和其他资源也会一并复制。
-
-用 `skill-release` 分支分发时，将生成的 `skills/` 发布到该分支。源码和产物可以都叫 `SKILL.md`，由目录和分支区分。
-
-可以直接安装这个本地产物。
+产物写在 `skills/pr-review/SKILL.md`，同目录的 `references/`、脚本和其他资源会一并复制。可以直接安装这份产物：
 
 ```bash
 npx skills add ./skills/pr-review
 ```
 
-准备好发布地址后，把 `installDoc: false` 换成 `baseUrl`（或直接配 `installDoc.source`），构建会在同一目录额外生成 `INSTALL.md`；如果 Skill 自带 `README.md`，构建还会在这份 README 的首个标题后插入一句话安装指令。
+#### 全部配置版本
 
-## CLI 和配置
+把下面内容存为 `loom.config.json`，可在同一个项目里构建多份 Skill，并启用发布与产物检查。
 
-`loom build` 会在运行命令的当前目录依次查找 `loom.config.json`、`loom.config.ts`、`loom.config.mts`、`loom.config.js` 和 `loom.config.mjs`，使用找到的第一份配置。配置位于其他目录，或使用自定义文件名时，可以显式指定。
+```json
+{
+  "skillsPath": "src/*/SKILL.source.md",
+  "exclude": ["package.json", "**/node_modules/**"],
+  "output": "dist",
+  "baseUrl": "https://raw.githubusercontent.com/you/repo/skill-release/skills/{{name}}/",
+  "publish": { "branch": "skill-release", "commitMessage": "chore(release): publish skills" },
+  "variables": { "PROJECT_NAME": "MyProject" },
+  "installDoc": { "branch": "skill-release", "readme": "README.md" },
+  "environment": { "skills": ["pr-review"] },
+  "interaction": { "skills": ["pr-review"] },
+  "checkUpdates": { "ttlHours": 24, "timeoutMs": 3000 },
+  "lint": {
+    "gate": true,
+    "failOn": "error",
+    "budget": { "entry": 16384, "reference": 15360, "total": 47104 },
+    "checks": { "LOOM103": "warn" },
+    "allowPlaceholder": ["{{sample}}"]
+  },
+  "injections": {
+    "metadata": [{ "skills": ["pr-review"], "path": "category", "value": "review" }]
+  },
+  "replacements": [
+    { "search": "TODO", "replace": "{{PROJECT_NAME}}", "skills": ["pr-review"], "files": ["**/*.md"] }
+  ],
+  "plugins": [{ "name": "prefix", "options": { "content": ["先确认项目约定。"] } }]
+}
+```
 
 ```bash
-npx --yes @u1in/loom-core build --config ./authoring/build.json
+npx --yes @u1in/loom-core build
 ```
 
-`--config` 的路径相对于当前目录。上例会在 `authoring/` 查找默认 Skill 入口，并在省略 `output` 时写入 `authoring/skills/<name>/SKILL.md`。配置内的相对路径和 `--out` 都以配置文件所在目录为基准。
+产物写到 `dist/skills/pr-review/`，含 `SKILL.md`、`INSTALL.md`、改写为绝对地址的链接，以及 `scripts/check-updates.mjs`。跑过一次构建后，`--check` 可用来确认产物是否与源码一致，适合放进 CI。
 
-- 源码在其他目录时，可将 `skillsPath` 设为单个文件路径或 glob。原先依赖自动扫描 `src/skills/` 的项目可显式设置 `"skillsPath": "src/skills/*/SKILL.source.md"`。
-- 需要分别指定多个 Skill 的源码目录和入口时，使用 `skills` 列表。可用字段和 JSON 插件写法见 [Core 配置](packages/core/README.md#配置)。
+`skillsPath` 的每个匹配文件算一个 Skill，以文件所在目录为源码目录，产物目录名取 frontmatter 的 `name`。`skillsPath` 与 `skills` 互斥，需要显式指定源码目录和入口时改用列表：
 
-## 复用共享内容
-
-在 Skill 正文中写一条独立的 HTML 注释作为指令，位置由作者决定。注释要独占一个 Markdown 块，不能夹在段落文字里；`src` 相对于 Loom 配置目录，只能指向项目内的 `.md` 文件。
-
-```md
-<!-- <import src="./partials/preflight.md" /> -->
-
-<!-- <import src="./partials/windows-wsl.md" when="遇到 Windows 或 WSL 路径问题时" /> -->
+```json
+"skills": [{ "name": "pr-review", "source": "src/pr-review", "entry": "SKILL.source.md" }]
 ```
 
-第一条在原位展开正文。第二条把指南打包到 `references/loom/`，并生成一条带阅读条件的相对链接，供 agent 按需读取；同一个文件被多次引用只打包一份。需要统一添加开场说明或结束步骤时，可分别使用独立的头尾插件。
+### 方式二：npm 引入
 
-## 构建与检查
+安装到项目，用本地 CLI 或程序化 API 构建。
 
-表中的 `loom` 是 CLI 命令名。直接运行时，可将它换成 `npx --yes @u1in/loom-core`。通过 pnpm 安装到项目后，可用 `pnpm exec loom`。
+```bash
+npm install -D @u1in/loom-core
+npm pkg set scripts.build="loom build"
+```
+
+#### 最简版本
+
+`loom.config.ts`
+```ts
+import { defineConfig } from '@u1in/loom-core';
+
+export default defineConfig({});
+```
+
+`SKILL.md` 与上面 CLI 最简版本相同，然后运行：
+
+```bash
+npm run build
+```
+
+#### 全部配置版本
+
+TS 配置可以直接引入插件工厂，用类型检查替代手写 JSON 里的插件名。
+
+```ts
+import { defineConfig, type LoomPlugin } from '@u1in/loom-core';
+import { prefixPlugin } from '@u1in/loom-plugin-prefix';
+import { suffixPlugin } from '@u1in/loom-plugin-suffix';
+
+const reviewGuard: LoomPlugin = {
+  name: 'review-guard',
+  priority: 'late',
+  apply: (api) => {
+    api.onArtifact(({ report }) => {
+      report({ code: 'TEAM001', severity: 'warn', file: 'SKILL.md', message: '需要人工复核。' });
+    });
+  },
+};
+
+export default defineConfig({
+  skillsPath: 'src/*/SKILL.source.md',
+  exclude: ['package.json', '**/node_modules/**'],
+  output: 'dist',
+  baseUrl: 'https://raw.githubusercontent.com/you/repo/skill-release/skills/{{name}}/',
+  publish: { branch: 'skill-release', commitMessage: 'chore(release): publish skills' },
+  variables: { PROJECT_NAME: 'MyProject' },
+  installDoc: { branch: 'skill-release', readme: 'README.md' },
+  environment: { skills: ['pr-review'] },
+  interaction: { skills: ['pr-review'] },
+  checkUpdates: { ttlHours: 24, timeoutMs: 3000 },
+  lint: {
+    gate: true,
+    failOn: 'error',
+    budget: { entry: 16384, reference: 15360, total: 47104 },
+    checks: { LOOM103: 'warn' },
+    allowPlaceholder: ['{{sample}}'],
+  },
+  injections: {
+    metadata: [{ skills: ['pr-review'], path: 'category', value: 'review' }],
+  },
+  replacements: [
+    { search: 'TODO', replace: '{{PROJECT_NAME}}', skills: ['pr-review'], files: ['**/*.md'] },
+  ],
+  plugins: [
+    prefixPlugin({ content: ['先确认项目约定。'] }),
+    suffixPlugin({ content: ['完成后汇报结果。'] }),
+    reviewGuard,
+  ],
+});
+```
+
+在 `plugins` 里显式注册官方插件时，Core 不再为同名插件做自动注册，配置以你的实例为准。
+
+需要把构建嵌进自己的脚本时，直接调 API：
+
+```ts
+import { build, loadConfig } from '@u1in/loom-core';
+
+await build(await loadConfig(), { check: true });
+```
+
+`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`、`skipCache`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
+
+## 配置说明
+
+`loom` 在当前目录按 `loom.config.json`、`.ts`、`.mts`、`.js`、`.mjs` 的顺序取第一份配置；用 `--config <path>` 指定其他文件。配置内的相对路径、`--out` 和产物位置都以配置文件所在目录为基准。
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `skills` / `skillsPath` | 读取配置同级的 `SKILL.source.md`，其次 `SKILL.md` | 二者互斥；`skillsPath` 支持单文件或 glob |
+| `output` | `.` | 产物位于 `<output>/skills/<name>/` |
+| `exclude` | 空 | 复制资源时排除的 glob，相对于每个 Skill 源码目录 |
+| `baseUrl` | 无 | 发布地址；设置后改写产物中的相对链接，并作为安装来源与更新检查来源 |
+| `publish` | 无 | `{ branch = "skill-release", commitMessage }`，供 `build --publish` 使用 |
+| `variables` | 空 | 自定义变量，保留字 `name`、`skill`、`version` |
+| `installDoc` | 配置 `baseUrl` 时开启 | 生成 `INSTALL.md` 并处理 Skill 的 `README.md`，也可用选项对象指定 `source` |
+| `environment` | **开启** | 每个入口插入环境探测指引，约 3.8 KB |
+| `interaction` | **开启** | 每个入口插入交互规则，约 1.6 KB |
+| `checkUpdates` | 配置 `baseUrl` 时 **开启** | 写入只读更新检查脚本与入口提示 |
+| `lint` | **开启**；`gate` 默认 `false` | 产物检查；`gate: true` 时按 `failOn` 决定是否阻断 |
+| `injections.metadata` | 空 | `{ skills?, path, value }[]`，写入 `metadata.loom.injections` |
+| `replacements` | 空 | `{ search, replace, flags?, skills?, files? }[]`，`flags` 为 `g` / `i` / `gi` / `ig` 时按正则解释 |
+| `plugins` | 空 | JSON 用 `{ name, options }` 或 `{ module, export?, options? }`；JS/TS 用插件实例 |
+
+配置是 `strict` 校验：**未知字段直接报错**，拼错的选项不会静默忽略。
+
+### 默认打开的设置
+
+| 设置 | 默认行为 | 关闭方式 |
+| --- | --- | --- |
+| `installDoc` | 配置 `baseUrl` 时生成 `INSTALL.md`，并在 Skill 已有 `README.md` 的首个标题后插入安装指令 | `"installDoc": false` |
+| `environment` | 在入口标题后插入环境探测指引（系统、发行版、shell、路径根） | `"environment": false` |
+| `interaction` | 在入口标题后插入交互规则（何时提问、如何等待答复） | `"interaction": false` |
+| `checkUpdates` | 仅在配置了 `baseUrl` 时开启，写入 `scripts/check-updates.mjs` 与执行前提示 | `"checkUpdates": false` |
+| `lint` | 写盘前检查产物：`LOOM101` 占位符残留、`LOOM104` 链接失效始终阻断 | `"lint": false` |
+
+本地构建可省略安装来源。准备发布时，可以配置 GitHub 或 GitLab 的原文地址作为 `baseUrl`，也可直接设置 `installDoc.source`。
+
+`environment` 和 `interaction` 会占掉入口约 5.4 KB，声明入口字节预算时要把它算进去。注入顺序固定为交互规则、环境探测、作者内容，再往后是更新检查提示。
+
+### CLI 命令
 
 | 命令 | 用途 |
 | --- | --- |
@@ -107,31 +246,60 @@ npx --yes @u1in/loom-core build --config ./authoring/build.json
 | `loom build --out ./dist` | 输出到配置文件所在目录的 `dist/skills/` |
 | `loom build --check` | 不写盘，比较现有产物与当前源码 |
 | `loom build --check-determinism` | 连续构建两次并比较产物哈希 |
-| `loom build --publish` | 构建并校验全部 Skill，再把 `skills/` 快照提交到本地 Git 分支 |
+| `loom build --publish` | 构建并校验，再把 `skills/` 快照提交到本地 Git 分支 |
 
-占位符残留和失效的本地文件或锚点链接会阻断构建。字节预算（需显式声明才检查）和未被引用的文档默认只报告，设了 `lint.gate: true` 才按 `failOn` 决定是否阻断。
+直接运行时把 `loom` 换成 `npx --yes @u1in/loom-core`；安装到项目后用 `npm exec loom` 或 `pnpm exec loom`。退出码：`0` 成功，`1` 构建失败，`2` 参数解析错误。
 
-## 发布到 Git 分支
+字段细节、`<import>` 语法、变量插值和发布规则见 [Core 配置](packages/core/README.md#配置)。
 
-在 Loom 配置中加入 `"publish": { "branch": "skill-release" }`。提交源码后，在干净的工作区运行：
+## 官方插件
+
+Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时，也会注册安装文档和更新检查插件。
+
+| 包 | 用途 | 启用方式 |
+| --- | --- | --- |
+| [@u1in/loom-core](packages/core/README.md) | `loom` 命令、配置加载、Markdown 构建管线、PluginAPI | 安装或直接 `npx` |
+| [@u1in/loom-lint](packages/lint/README.md) | 占位符、字节预算、孤儿文档和链接锚点检查，含结构化诊断 API | 构建时默认启用；`lint: false` 关闭 |
+| [@u1in/loom-plugin-install-doc](packages/plugin-install-doc/README.md) | 生成 `INSTALL.md`，并往 Skill 的 `README.md` 插入一句话安装指令 | 有 `baseUrl` 时自动启用，也可设置 `installDoc.source` |
+| [@u1in/loom-plugin-environment](packages/plugin-environment/README.md) | 入口插入环境探测指引，挡住 Windows / WSL 错位 | 默认启用，`environment: false` 关闭 |
+| [@u1in/loom-plugin-interaction](packages/plugin-interaction/README.md) | 入口插入交互规则，统一提问时机与阻塞语义 | 默认启用，`interaction: false` 关闭 |
+| [@u1in/loom-plugin-check-updates](packages/plugin-check-updates/README.md) | 写入只读更新检查脚本，产物执行前比对上游版本 | 配置 `baseUrl` 时默认开启，`checkUpdates: false` 关闭 |
+| [@u1in/loom-plugin-prefix](packages/plugin-prefix/README.md) | 在首个标题后插入预检或公共说明 | `plugins` 中声明 `prefix` |
+| [@u1in/loom-plugin-suffix](packages/plugin-suffix/README.md) | 在正文末尾追加汇报要求或收尾步骤 | `plugins` 中声明 `suffix` |
+
+插件的执行档位（`early` / `normal` / `late`）和插入顺序规则见 [插件顺序](packages/core/README.md#插件顺序)。完整可运行示例见 [demo-repo](examples/demo-repo/README.md)。
+
+## 注意事项
+
+- **`baseUrl` 是发布后的目录地址**：用 `--publish` 时快照只有 `skills/`，写 `.../skills/{{name}}/`；直接发布 `dist` 目录则写 `.../dist/skills/{{name}}/`。写错不会报错，但安装指令和文档链接会指向 404。
+- **占位符残留会阻断构建**：未定义的 `{{VAR}}` 只告警并原样保留，但最终产物里剩余的占位符会触发 `LOOM101`。
+- **`--publish` 要求干净工作区**：从本地 `HEAD` 构建，发布分支需处于未检出状态，且不能与 `--skill`、`--out`、`--check`、`--check-determinism` 同时使用。
+- **源码目录会被整个复制**：与入口同级、未命中 `exclude` 的文件（`README.md`、`package.json`、脚本等）都会进产物。把 `SKILL.md` 放进独立目录，或用 `exclude` 过滤掉开发文件。
+- **不要手改产物**：`skills/` 由构建生成，改动会被下一次构建覆盖，`--check` 也会判为过期。
+- **源码变化但版本未变只告警**：该判断依赖 `.loom-cache/`，缓存不参与增量构建。
+- **插件无沙箱**：自定义插件运行在本机进程内，只引入可信模块。
+- **JSON 配置不能写注释**：需要注释和类型提示时改用 `loom.config.ts`。
+
+## 贡献
 
 ```bash
-npx --yes @u1in/loom-core build --publish
+pnpm install          # Node.js 20+，包管理器为 pnpm 9
+pnpm build            # 构建 packages/*
+pnpm check            # eslint + prettier + typecheck
+pnpm test             # 全部包的 vitest
+pnpm --filter demo-repo build   # 重新生成示例产物
 ```
 
-Loom 在临时 worktree 构建并校验本地 `HEAD`，把 `skills/` 快照提交到本地发布分支，并提醒你推送。常规 `loom build` 写出本地产物，并在配置了 `publish` 时显示发布提示。 [配置和发布规则](packages/core/README.md#发布到-git-分支)
+- 版本用 Changesets 管理：改动完成后执行 `pnpm changeset`，发布走 `pnpm version-packages` 与 `pnpm release`。
+- 所有包在开发阶段保持 `0.x`，不为任何包选择 major 升级。
+- 修改功能、配置项、CLI 参数或产物结构后，同步根 `README.md`、`packages/*/README.md` 与 `examples/*/README.md`，示例要能照抄运行。
+- 涉及 UI 或文档插图时先读 [品牌规范](brand/BRAND_GUIDELINES.md)，并按其中的审查清单逐项核对。
+- 更细的约定见 [AGENTS.md](AGENTS.md)，目标与设计取舍见 [ROADMAP.md](ROADMAP.md) 和 [SPEC.md](SPEC.md)。
 
-## 官方包
+问题与建议走 [GitHub Issues](https://github.com/u1in/loom/issues)。
 
-| 包 | 用途 | 如何使用 |
-| --- | --- | --- |
-| [@u1in/loom-core](packages/core/README.md) | 提供 `loom` 命令、JSON/JS/TS 配置、Skill 构建和插件 API。 | 直接用 `npx` 运行，或安装到项目。 |
-| [@u1in/loom-lint](packages/lint/README.md) | 检查占位符、失效链接、字节预算和未引用的文档，并提供结构化诊断 API。 | Core 构建时默认启用，也可通过 API 独立检查已有产物。 |
-| [@u1in/loom-plugin-install-doc](packages/plugin-install-doc/README.md) | 生成通用安装流程 `INSTALL.md`，并把一句话安装指令插进 Skill 已有的 `README.md`，支持配置安装来源和模板。 | Core 默认启用，通过 `installDoc` 配置；需要能从 `baseUrl` 推导或显式提供 `source`。 |
-| [@u1in/loom-plugin-check-updates](packages/plugin-check-updates/README.md) | 构建期在产物里写入只读的版本检查脚本，并在入口提示执行前比对上游版本。 | 配置 `baseUrl` 后默认开启，可用 `checkUpdates: false` 关闭。 |
-| [@u1in/loom-plugin-environment](packages/plugin-environment/README.md) | 在入口插入环境探测指引，涵盖系统、发行版、shell 与路径根。 | 默认开启，可用 `environment: false` 关闭。 |
-| [@u1in/loom-plugin-interaction](packages/plugin-interaction/README.md) | 在入口插入交互规则，说明何时提问以及如何等待答复。 | 默认开启，可用 `interaction: false` 关闭。 |
-| [@u1in/loom-plugin-prefix](packages/plugin-prefix/README.md) | 在 Skill 正文首个标题后插入预检或公共说明。 | 在 JSON 的 `plugins` 中声明 `prefix`。 |
-| [@u1in/loom-plugin-suffix](packages/plugin-suffix/README.md) | 在 Skill 正文末尾添加汇报要求或收尾步骤。 | 在 JSON 的 `plugins` 中声明 `suffix`。 |
+## 协议与版本
 
-构建配置和产物示例见 [完整示例项目](examples/demo-repo/README.md)。
+- 许可证：[MIT](LICENSE)，Copyright (c) 2026 u1in。
+- 版本：所有包处于 `0.x` 开发阶段，遵循 SemVer 的 0.x 语义，`1.0.0` 之前不承诺 API 稳定；破坏性变更会在 [CHANGELOG](CHANGELOG.md) 中说明。
+- 运行时：Node.js 20 或更高版本，CI 覆盖 Node 20 / 22 / 24。

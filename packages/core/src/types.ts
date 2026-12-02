@@ -17,6 +17,7 @@ export interface LoomConfig {
   publish?: { branch?: string; commitMessage?: string };
   baseUrl?: string;
   variables?: Record<string, string>;
+  /** 配置 baseUrl 时默认注册安装文档插件，可用 false 关闭。 */
   installDoc?: boolean | InstallDocOptions;
   /** 默认开启；设为 false 时关闭自动插入环境探测指引。 */
   environment?: boolean | EnvironmentPluginOptions;
