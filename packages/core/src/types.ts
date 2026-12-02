@@ -1,7 +1,11 @@
 import type { Root } from 'mdast';
 import type { InstallDocOptions } from '@u1in/loom-plugin-install-doc';
+import type { EnvironmentPluginOptions } from '@u1in/loom-plugin-environment';
+import type { InteractionPluginOptions } from '@u1in/loom-plugin-interaction';
 import type { Diagnostic as LoomDiagnostic, LintConfig } from '@u1in/loom-lint';
 export type { InstallDocOptions } from '@u1in/loom-plugin-install-doc';
+export type { EnvironmentPluginOptions } from '@u1in/loom-plugin-environment';
+export type { InteractionPluginOptions } from '@u1in/loom-plugin-interaction';
 export type { LoomDiagnostic, LintConfig };
 export interface LoomConfig {
   skills?: { name: string; source: string; entry?: string }[];
@@ -11,6 +15,10 @@ export interface LoomConfig {
   baseUrl?: string;
   variables?: Record<string, string>;
   installDoc?: boolean | InstallDocOptions;
+  /** 默认关闭；开启后每个 Skill 入口会插入环境探测指引。 */
+  environment?: boolean | EnvironmentPluginOptions;
+  /** 默认关闭；开启后每个 Skill 入口会插入交互规则。 */
+  interaction?: boolean | InteractionPluginOptions;
   lint?: false | LintConfig;
   injections?: {
     metadata?: { skills?: string[]; path: string; value: unknown }[];

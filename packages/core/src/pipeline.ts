@@ -34,6 +34,8 @@ import type {
 } from './types';
 import { orderPlugins, validatePlugins } from './plugin';
 import { INSTALL_DOC_PLUGIN_NAME, installDoc } from '@u1in/loom-plugin-install-doc';
+import { ENVIRONMENT_PLUGIN_NAME, environmentPlugin } from '@u1in/loom-plugin-environment';
+import { INTERACTION_PLUGIN_NAME, interactionPlugin } from '@u1in/loom-plugin-interaction';
 import { parseSkillDocument, processor } from './markdown';
 import { expandImports, isImportLink, rebaseImportLinks } from './imports';
 
@@ -212,7 +214,21 @@ export const build = async (config: LoadedConfig, options: BuildOptions = {}): P
     builtinPlugins.push(installDoc(installOptions === true ? undefined : installOptions));
   if (config.lint !== false && !plugins.some((plugin) => plugin.name === LOOM_CHECKS_PLUGIN_NAME))
     builtinPlugins.push(loomChecks(lintConfig));
-  for (const plugin of orderPlugins(builtinPlugins, plugins))
+  // 内容类插件默认关闭：它们把整段正文写进每个入口，开不开启由作者声明。
+  // 两个都取 early 档，先于作者的公共指引插入；数组顺序即文档顺序（交互规则在前）。
+  const contentPlugins: LoomPlugin[] = [];
+  const environmentOptions = config.environment ?? false;
+  const environment =
+    environmentOptions === false || plugins.some((p) => p.name === ENVIRONMENT_PLUGIN_NAME)
+      ? undefined
+      : environmentPlugin(environmentOptions === true ? undefined : environmentOptions);
+  const interactionOptions = config.interaction ?? false;
+  const interaction =
+    interactionOptions === false || plugins.some((p) => p.name === INTERACTION_PLUGIN_NAME)
+      ? undefined
+      : interactionPlugin(interactionOptions === true ? undefined : interactionOptions);
+  for (const plugin of [interaction, environment]) if (plugin) contentPlugins.push(plugin);
+  for (const plugin of orderPlugins(builtinPlugins, [...plugins, ...contentPlugins]))
     try {
       await plugin.apply(apiFor(plugin));
     } catch (e) {

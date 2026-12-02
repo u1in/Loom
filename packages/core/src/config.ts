@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import type { LoomConfig, LoadedConfig } from './types';
 import { parseSkillDocument } from './markdown';
 import { installDocOptionsSchema } from '@u1in/loom-plugin-install-doc';
+import { environmentPluginOptionsSchema } from '@u1in/loom-plugin-environment';
+import { interactionPluginOptionsSchema } from '@u1in/loom-plugin-interaction';
 import { lintConfigSchema } from '@u1in/loom-lint';
 const skillName = z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 const skillFrontmatter = z.object({ name: skillName });
@@ -42,6 +44,8 @@ const schema = z
       .optional(),
     variables: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string()).optional(),
     installDoc: z.union([z.boolean(), installDocOptionsSchema]).optional(),
+    environment: z.union([z.boolean(), environmentPluginOptionsSchema]).optional(),
+    interaction: z.union([z.boolean(), interactionPluginOptionsSchema]).optional(),
     lint: z.union([z.literal(false), lintConfigSchema]).optional(),
     injections: z
       .object({
@@ -114,6 +118,8 @@ const schema = z
       ...(c.injections?.metadata ?? []),
       ...(c.replacements ?? []),
       ...(typeof c.installDoc === 'object' ? [c.installDoc] : []),
+      ...(typeof c.environment === 'object' ? [c.environment] : []),
+      ...(typeof c.interaction === 'object' ? [c.interaction] : []),
     ])
       for (const name of item.skills ?? [])
         if (!names.has(name)) ctx.addIssue({ code: 'custom', message: 'Unknown skill: ' + name });

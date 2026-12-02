@@ -68,9 +68,15 @@ importers:
       '@u1in/loom-lint':
         specifier: workspace:^
         version: link:../lint
+      '@u1in/loom-plugin-environment':
+        specifier: workspace:^
+        version: link:../plugin-environment
       '@u1in/loom-plugin-install-doc':
         specifier: workspace:^
         version: link:../plugin-install-doc
+      '@u1in/loom-plugin-interaction':
+        specifier: workspace:^
+        version: link:../plugin-interaction
       cac:
         specifier: ^6.7.14
         version: 6.7.14
@@ -139,11 +145,55 @@ importers:
         specifier: ^3.24.0
         version: 3.24.0
 
+  packages/plugin-check-updates:
+    dependencies:
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      remark-frontmatter:
+        specifier: ^5.0.0
+        version: 5.0.0
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
+      zod:
+        specifier: ^3.24.0
+        version: 3.24.0
+
+  packages/plugin-environment:
+    dependencies:
+      '@u1in/loom-plugin-prefix':
+        specifier: workspace:^
+        version: link:../plugin-prefix
+      zod:
+        specifier: ^3.24.0
+        version: 3.24.0
+    devDependencies:
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+
   packages/plugin-install-doc:
     dependencies:
       zod:
         specifier: ^3.24.0
         version: 3.24.0
+
+  packages/plugin-interaction:
+    dependencies:
+      '@u1in/loom-plugin-prefix':
+        specifier: workspace:^
+        version: link:../plugin-prefix
+      zod:
+        specifier: ^3.24.0
+        version: 3.24.0
+    devDependencies:
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
 
   packages/plugin-prefix:
     dependencies:

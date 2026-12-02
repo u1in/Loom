@@ -75,13 +75,15 @@ loom --help
 | `baseUrl` | | 发布地址，用于补全产物链接并推导安装来源，见 [Markdown 链接地址](#markdown-链接地址) |
 | `variables` | | 自定义变量，键不可为 `name` / `skill` / `version` |
 | `installDoc` | | 默认 `true`，自动注册安装文档插件；`false` 关闭自动注册，也可传配置对象 |
+| `environment` | | 默认 `false`，开启后每个入口插入环境探测指引；可传 `{ skills?, content? }` |
+| `interaction` | | 默认 `false`，开启后每个入口插入交互规则；可传 `{ skills?, content? }` |
 | `injections.metadata` | | `{ skills?, path, value }[]`，`value` 必须可 JSON 序列化 |
 | `plugins` | | `LoomPlugin` 实例数组 |
 | `replacements` | | `{ search, replace, flags?, skills?, files? }[]` |
 
 校验由 zod 完成，根对象与各配置项均为 `strict`——**未知字段直接报错**，配置拼写错误不会静默通过。`defineConfig` 同时支持同步配置、`Promise` 和返回二者的函数（异步配置为实验性能力）。
 
-省略 `skills` 和 `skillsPath` 时，`loadConfig` 读取约定目录中的入口，并以子目录名作为 Skill 名。使用 `skillsPath: 'packages/*/SKILL.source.md'` 等 glob 时，从匹配文件的 frontmatter 读取 `name`，以文件所在目录作为源码目录。找不到匹配入口时会报错。显式列出 `skills` 时，`entry` 默认读取 `SKILL.md`。`injections`、`replacements` 和 `installDoc` 引用的 Skill 名必须出现在最终列表中。
+省略 `skills` 和 `skillsPath` 时，`loadConfig` 读取约定目录中的入口，并以子目录名作为 Skill 名。使用 `skillsPath: 'packages/*/SKILL.source.md'` 等 glob 时，从匹配文件的 frontmatter 读取 `name`，以文件所在目录作为源码目录。找不到匹配入口时会报错。显式列出 `skills` 时，`entry` 默认读取 `SKILL.md`。`injections`、`replacements`、`installDoc`、`environment` 和 `interaction` 引用的 Skill 名必须出现在最终列表中。
 
 `exclude` 的 glob 相对于每个 Skill 源码目录。命中的资源会从产物和源码哈希中排除，适合过滤子包的 `package.json` 和 `**/node_modules/**`。Loom 仍会读取入口文件并生成 `SKILL.md`，插件可通过 `onEmitFiles` 生成文件。
 
@@ -113,6 +115,24 @@ export default defineConfig({
 
 生成的文档与其他 Markdown 一样参与 `baseUrl` 链接补全和 `--check`。`INSTALL.md` 在源码或构建产物已有同名文件时跳过并告警；README 则把带代码块的安装小节插到首个标题之后，不动原有正文，重复构建不会插第二次。两者都在构建写出产物时完成，产物即最终版本，不需要事后脚本再改文件。
 
+## 内容插件：环境探测与交互
+
+两个官方内容插件默认**关闭**：它们把成段正文写进每个 Skill 入口，直接占用上下文预算，开启与否由作者声明，也可以只对部分 Skill 开启。
+
+```ts
+export default defineConfig({
+  environment: { skills: ['deploy'] },   // 或 environment: true
+  interaction: true,
+});
+```
+
+| 插件 | 作用 | 正文体量 |
+| --- | --- | --- |
+| [@u1in/loom-plugin-environment](../plugin-environment/README.md) | 先确认系统、发行版、shell 与路径根，避免在 Windows 侧执行 Linux 命令，或项目在 WSL 却用另一侧做检查 | 约 3.8 KB |
+| [@u1in/loom-plugin-interaction](../plugin-interaction/README.md) | 统一提问时机与阻塞语义，超时、取消、弹窗收起都按未答复处理 | 约 1.6 KB |
+
+两者都通过 `prefixPlugin` 插在入口首个标题之后，共享同一插入游标并声明 `priority: 'early'`：先于作者的公共指引插入，文档顺序为交互规则、环境探测、作者内容。它们与安装文档、产物检查一样按插件名去重——配置里已有同名插件时自动注册会跳过。
+
 ## 构建管线
 
 每个 Skill 的处理顺序是固定的：
@@ -120,7 +140,7 @@ export default defineConfig({
 ```text
 loadConfig（加载配置、发现入口并验证 Skill 列表）
   → validatePlugins
-  → 注册内置插件与配置中显式声明的插件 → 按档位排序 → 逐个 await plugin.apply(api)
+  → 注册内置插件、内容插件与配置中显式声明的插件 → 按档位排序 → 逐个 await plugin.apply(api)
   → onBuildStart
   → for each skill:
       读取入口文件（\r\n / \r 规范化为 \n）→ 解析 AST + frontmatter
@@ -220,14 +240,15 @@ const plugin: LoomPlugin = {
 | 规则 | 说明 |
 | --- | --- |
 | 内置优先 | 安装文档与产物检查两个内置插件恒排在自定义插件之前，与档位无关；要换掉它们得显式注册同名插件。 |
+| 内容前置 | 环境探测与交互两个内容插件取 `early` 档，先于作者的公共指引插入，顺序为交互规则、环境探测、作者内容。 |
 | 档位表意图 | `early` 先、`late` 后。别用档位表达「我比某个插件更早」这种点对点关系。 |
 | 同档看数组 | 同一档内按 `plugins` 数组顺序执行，这是唯一的微调手段。 |
 | 注入最先 | `injections.metadata` 的变换在插件之前就位，不受档位影响。 |
 
 插入位置有两条不同的机制，混用时顺序会出乎意料：
 
-- **`prefixPlugin()` 及其派生插件共享一个插入游标**，按执行顺序向后追加：先执行的排在文档前面，后执行的紧接其后。
-- **直接调用 `addTransform` 把段落插到首个标题后的插件不受游标约束**，它会占住游标起点、把已有内容整体推下去。
+- **`prefixPlugin()` 及其派生插件共享一个插入游标**，按执行顺序向后追加：先执行的排在文档前面，后执行的紧接其后。环境探测、交互都走这条路。
+- **直接调用 `addTransform` 把段落插到首个标题后的插件不受游标约束**，它会占住游标起点、把已有内容整体推下去。`check-updates` 就属于这一类，因此它声明 `early`：先插入，随后被三份指引顶到它们下方。
 
 `<import>` 展开的公共指引在 `before-replace` 变换之后才展开，且展开位置在首个标题附近，因此无法靠档位让内容排到导入段落之后；需要这个顺序时，把公共指引写成插件注入而不是 `import`。
 

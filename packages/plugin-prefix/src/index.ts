@@ -11,7 +11,8 @@ export interface PrefixPluginOptions {
   content: (string | { file: string; headingShift?: number })[];
 }
 
-interface PrefixPluginAPI {
+/** 与 Core 的 PluginAPI 对齐的最小子集；派生插件需要在自己的声明里命名它。 */
+export interface PrefixPluginAPI {
   readonly ctx: { config: { rootDir: string; skills: readonly { name: string }[] } };
   addTransform(fn: (tree: Root, ctx: { skillName: string }) => Root): void;
 }

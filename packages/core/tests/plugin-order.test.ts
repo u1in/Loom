@@ -105,4 +105,23 @@ describe('build with priorities', () => {
     expect(md.indexOf('## 先执行')).toBeLessThan(md.indexOf('## 默认'));
     expect(md.indexOf('## 默认')).toBeLessThan(md.indexOf('## 后执行'));
   });
+
+  it('leaves the content guides off unless they are enabled', async () => {
+    const { config, output } = await fixture([]);
+    await build(config);
+    const md = await readFile(output, 'utf8');
+    expect(md).not.toContain('确认执行环境');
+    expect(md).not.toContain('等待用户答复');
+  });
+
+  it('puts the enabled content guides ahead of the business steps', async () => {
+    const { config, output } = await fixture([]);
+    config.environment = true;
+    config.interaction = true;
+    await build(config);
+    const md = await readFile(output, 'utf8');
+    expect(md.indexOf('等待用户答复')).toBeGreaterThan(-1);
+    expect(md.indexOf('等待用户答复')).toBeLessThan(md.indexOf('确认执行环境'));
+    expect(md.indexOf('确认执行环境')).toBeLessThan(md.indexOf('正文。'));
+  });
 });
