@@ -30,11 +30,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/u1in/Loom.git",
+    "url": "git+https://github.com/u1in/loom.git",
     "directory": "packages/plugin-prefix"
   },
   "bugs": {
-    "url": "https://github.com/u1in/Loom/issues"
+    "url": "https://github.com/u1in/loom/issues"
   },
-  "homepage": "https://github.com/u1in/Loom/tree/main/packages/plugin-prefix"
+  "homepage": "https://github.com/u1in/loom/tree/main/packages/plugin-prefix"
 }

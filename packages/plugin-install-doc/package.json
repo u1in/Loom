@@ -27,11 +27,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/u1in/Loom.git",
+    "url": "git+https://github.com/u1in/loom.git",
     "directory": "packages/plugin-install-doc"
   },
   "bugs": {
-    "url": "https://github.com/u1in/Loom/issues"
+    "url": "https://github.com/u1in/loom/issues"
   },
-  "homepage": "https://github.com/u1in/Loom/tree/main/packages/plugin-install-doc"
+  "homepage": "https://github.com/u1in/loom/tree/main/packages/plugin-install-doc"
 }

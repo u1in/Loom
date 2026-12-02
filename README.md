@@ -10,10 +10,10 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@u1in/loom-core"><img alt="npm version" src="https://img.shields.io/npm/v/%40u1in%2Floom-core?style=flat-square&amp;logo=npm&amp;logoColor=FF6B35&amp;labelColor=18181B&amp;color=52525B" /></a>
   <a href="https://www.npmjs.com/package/@u1in/loom-core"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40u1in%2Floom-core?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://github.com/u1in/Loom/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/u1in/Loom?style=flat-square&amp;logo=github&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://github.com/u1in/Loom/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/u1in/Loom?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/u1in/Loom?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
-  <a href="https://github.com/u1in/Loom/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/u1in/Loom/ci.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;label=CI&amp;labelColor=18181B&amp;color=52525B" /></a>
+  <a href="https://github.com/u1in/loom/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/u1in/loom?style=flat-square&amp;logo=github&amp;labelColor=18181B&amp;color=52525B" /></a>
+  <a href="https://github.com/u1in/loom/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/u1in/loom?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/u1in/loom?style=flat-square&amp;labelColor=18181B&amp;color=52525B" /></a>
+  <a href="https://github.com/u1in/loom/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/u1in/loom/ci.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;label=CI&amp;labelColor=18181B&amp;color=52525B" /></a>
   <a href="https://nodejs.org/"><img alt="Node.js 20 or higher" src="https://img.shields.io/badge/Node.js-%3E%3D20-52525B?style=flat-square&amp;logo=nodedotjs&amp;labelColor=18181B" /></a>
 </p>
 

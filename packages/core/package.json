@@ -53,11 +53,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/u1in/Loom.git",
+    "url": "git+https://github.com/u1in/loom.git",
     "directory": "packages/core"
   },
   "bugs": {
-    "url": "https://github.com/u1in/Loom/issues"
+    "url": "https://github.com/u1in/loom/issues"
   },
-  "homepage": "https://github.com/u1in/Loom#readme"
+  "homepage": "https://github.com/u1in/loom#readme"
 }
