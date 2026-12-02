@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- 支持 `loom.config.json` 和 `loom build --config <path>`。用 `npx --yes @u1in/loom-core build` 即可构建，JSON 支持官方插件和自定义模块。
+- 默认在配置文件同级优先读取 `SKILL.source.md`，其次是 `SKILL.md`，并生成 `skills/<name>/SKILL.md`。原先依赖 `src/skills/` 自动扫描的项目可显式设置 `"skillsPath": "src/skills/*/SKILL.source.md"`。
+
 ## 0.8.0
 
 - 插件支持 `early`、`normal` 和 `late` 执行档位，并提供只读的版本检查插件。
