@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- 支持在 Loom 配置中用 `checkUpdates: true` 开启只读更新检查，也可传入选项对象。显式注册的同名插件优先。
+
 ## 0.9.0
 
 - 支持 `loom.config.json` 和 `loom build --config <path>`。用 `npx --yes @u1in/loom-core build` 即可构建，JSON 支持官方插件和自定义模块。
