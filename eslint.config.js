@@ -4,7 +4,16 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/.loom-cache/**'] },
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/.loom-cache/**',
+      // 构建产物，不参与源码检查
+      'examples/skills/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

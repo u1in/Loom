@@ -303,7 +303,7 @@ const plugin: LoomPlugin = {
 
 `@u1in/loom-core` 和 `@u1in/loom-core/plugin` 导出 `LoomPlugin`、`PluginPriority`、`PluginAPI`、`Transform`、`MetadataTransform`、`BuildContext`、`TransformContext`、`SkillContext`、`EmitContext` 与 `BuildEnv`。钩子可异步执行，按注册顺序串行调用。
 
-独立插件可以只声明它所需的结构化插件接口。若直接导入 Core，则用兼容版本范围声明 `peerDependencies`，并在 workspace 中声明 Core 开发依赖。可通过核心的 `build()` 在临时项目里测试插件。 [自定义插件示例](../../examples/demo-repo/README.md)
+独立插件可以只声明它所需的结构化插件接口。若直接导入 Core，则用兼容版本范围声明 `peerDependencies`，并在 workspace 中声明 Core 开发依赖。可通过核心的 `build()` 在临时项目里测试插件。 [自定义插件示例](../../examples/README.md)
 
 ## 错误与告警
 

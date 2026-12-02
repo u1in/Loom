@@ -42,23 +42,20 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0(@types/node@22.20.7)
 
-  examples/demo-repo:
+  examples:
     dependencies:
       '@u1in/loom-core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../packages/core
       '@u1in/loom-lint':
         specifier: workspace:*
-        version: link:../../packages/lint
-      '@u1in/loom-plugin-install-doc':
-        specifier: workspace:*
-        version: link:../../packages/plugin-install-doc
+        version: link:../packages/lint
       '@u1in/loom-plugin-prefix':
         specifier: workspace:*
-        version: link:../../packages/plugin-prefix
+        version: link:../packages/plugin-prefix
       '@u1in/loom-plugin-suffix':
         specifier: workspace:*
-        version: link:../../packages/plugin-suffix
+        version: link:../packages/plugin-suffix
 
   packages/core:
     dependencies:

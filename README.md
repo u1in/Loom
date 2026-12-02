@@ -293,7 +293,7 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 | [@u1in/loom-plugin-prefix](packages/plugin-prefix/README.md) | 在首个标题后插入预检或公共说明 | `plugins` 中声明 `prefix` |
 | [@u1in/loom-plugin-suffix](packages/plugin-suffix/README.md) | 在正文末尾追加汇报要求或收尾步骤 | `plugins` 中声明 `suffix` |
 
-插件的执行档位（`early` / `normal` / `late`）和插入顺序规则见 [插件顺序](packages/core/README.md#插件顺序)。完整可运行示例见 [demo-repo](examples/demo-repo/README.md)。
+插件的执行档位（`early` / `normal` / `late`）和插入顺序规则见 [插件顺序](packages/core/README.md#插件顺序)。完整可运行示例见 [examples](examples/README.md)。
 
 ## 八、注意事项
 
@@ -314,7 +314,7 @@ pnpm install          # Node.js 20+，包管理器为 pnpm 9
 pnpm build            # 构建 packages/*
 pnpm check            # eslint + prettier + typecheck
 pnpm test             # 全部包的 vitest
-pnpm --filter demo-repo build   # 重新生成示例产物
+pnpm --filter examples build     # 重新生成示例产物
 ```
 
 - 版本用 Changesets 管理：改动完成后执行 `pnpm changeset`，发布走 `pnpm version-packages` 与 `pnpm release`。

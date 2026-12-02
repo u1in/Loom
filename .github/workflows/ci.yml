@@ -21,4 +21,4 @@ jobs:
       - run: pnpm build
       - run: pnpm check
       - run: pnpm test
-      - run: pnpm --filter demo-repo exec loom build --check
+      - run: pnpm --filter examples exec loom build --check

@@ -1,6 +1,0 @@
-Warning: budget-demo:
-SKILL.md error LOOM102 entry budget exceeded: 557 bytes (limit 128)
-  Reduce the Markdown content or revise the declared budget.
-references/draft.md warn LOOM103 Unreferenced Markdown file
-  Link to or name this reference from another Markdown file.
-1 error, 1 warn, 0 hint

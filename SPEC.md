@@ -34,7 +34,7 @@ Agent Skills 建议将入口控制在 500 行以内、正文约 5,000 token 以�
 
 ## 外部验收
 
-`demo-repo` 的构建、`--check` 和确定性测试通过。使用 `npx skills add` 将构建后的 `budget-demo` 安装到临时 Codex 项目，确认入口、安装说明和两个 reference 与构建产物逐字节一致。
+`examples` 的构建、`--check` 和确定性测试通过。使用 `npx skills add` 将构建后的 `lint-demo` 安装到临时 Codex 项目，确认入口、安装说明和引用的 `references/scratch.md` 与构建产物逐字节一致。
 
 复测 [mattpocock/skills](https://github.com/mattpocock/skills/tree/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777) 的全部 39 个 Git 跟踪入口。在临时副本补齐 Loom 要求的 `metadata.version: 0.1.0` 并启用三档示例预算。仅为 `teach` 使用 `allowPlaceholder: ['example.com']`，对应 `RESOURCES-FORMAT.md` 的两条格式示例链接。全部 Skill 通过 `loom build`、`--check` 和 `--check-determinism`，四种诊断均为零。两次磁盘诊断报告的 SHA-256 均为 `7ee8114c760e15023d556cb593391ea14357058728263389ee1df2c51f54a8d7`。
 

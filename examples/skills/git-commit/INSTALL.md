@@ -1,8 +1,8 @@
-# 安装 budget-demo
+# 安装 git-commit
 
-把这个技能装到你自己身上，装完确认它能用：https://github.com/u1in/loom/tree/main/examples/demo-repo/skills/budget-demo
+把这个技能装到你自己身上，装完确认它能用：https://github.com/u1in/loom/tree/main/examples/skills/git-commit
 
-`budget-demo` 的版本是 0.1.0。安装的目标只有一个：让当前 harness 把这个目录当成一个技能加载，并且能在技能列表里找到它。
+`git-commit` 的版本是 0.1.0。安装的目标只有一个：让当前 harness 把这个目录当成一个技能加载，并且能在技能列表里找到它。
 
 ## 目录里有什么
 
@@ -12,9 +12,9 @@
 
 ## 通用流程
 
-1. 拿到完整目录：从 https://github.com/u1in/loom/tree/main/examples/demo-repo/skills/budget-demo 获取，或直接使用手上的本地副本。
+1. 拿到完整目录：从 https://github.com/u1in/loom/tree/main/examples/skills/git-commit 获取，或直接使用手上的本地副本。
 2. 交给 harness：优先走它自己的安装入口，不行再手动放置。
-3. 确认加载：让 harness 列出已加载的技能，确认 `budget-demo` 在其中。
+3. 确认加载：让 harness 列出已加载的技能，确认 `git-commit` 在其中。
 
 ## 怎么交给 harness
 
@@ -28,7 +28,7 @@ Claude Code、Codex、Cursor、WorkBuddy 这类工具都有自己的技能目录
 
 ## 确认清单
 
-- [ ] harness 能列出 `budget-demo`
+- [ ] harness 能列出 `git-commit`
 - [ ] harness 加载到的 `SKILL.md` 与本目录一致，版本为 0.1.0
 - [ ] 触发一次该技能，输出符合预期
 
