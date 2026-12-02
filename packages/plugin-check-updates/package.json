@@ -1,0 +1,41 @@
+{
+  "name": "@u1in/loom-plugin-check-updates",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Loom plugin that ships a read-only upstream version check with each Skill.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/mdast": "^4.0.4",
+    "remark-frontmatter": "^5.0.0",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "zod": "^3.24.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/u1in/loom.git",
+    "directory": "packages/plugin-check-updates"
+  },
+  "bugs": {
+    "url": "https://github.com/u1in/loom/issues"
+  },
+  "homepage": "https://github.com/u1in/loom/tree/main/packages/plugin-check-updates"
+}
