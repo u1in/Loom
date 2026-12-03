@@ -54,7 +54,7 @@ loom --help
 | `1` | 构建失败（配置、插件、产物校验任一环节） |
 | `2` | 参数解析错误 |
 
-`--check-determinism` 会把两次构建分别输出到系统临时目录的两个子目录，比较「相对路径 + 内容哈希」的映射；不一致时报出差异文件列表并以 `1` 退出。该模式会跳过缓存读写，不影响 `.loom-cache`。
+`--check-determinism` 会把两次构建分别输出到系统临时目录的两个子目录，比较「相对路径 + 内容哈希」的映射；不一致时报出差异文件列表并以 `1` 退出。
 
 ## 配置
 
@@ -245,7 +245,6 @@ const hashes = await hashFiles('dist');     // { 相对路径: sha256 }
 | `check` | 只校验现有产物，与期望哈希不一致时抛错 |
 | `checkDeterminism` | 连续构建两次到临时目录并比较 |
 | `reloadConfig` | 配合确定性检查使用，每次构建前重新加载配置 |
-| `skipCache` | 跳过 `.loom-cache` 的读取与写入 |
 
 也可以从子路径导入：`@u1in/loom-core/config`（`defineConfig`、`loadConfig`）与 `@u1in/loom-core/plugin`（`validatePlugins` 与插件相关类型）。
 
@@ -319,10 +318,7 @@ const plugin: LoomPlugin = {
 | 缺少 `baseUrl` 和安装来源 | 跳过安装文档生成和 README 安装指令 |
 | 已配置 `baseUrl`，但无法推导安装来源 | 失败，提示配置 `installDoc.source` |
 | 产物 Markdown 相对链接断开 | 失败，报出文件与链接 |
-| 源码变化但版本未变 | **仅告警**，退出码仍为 0 |
 | 未定义变量 | 仅告警，占位符原样保留 |
-
-这里的“源码变化”由 `.loom-cache/<skill>.json` 记录的源码哈希判断，缓存只用于这条告警，不参与增量构建。
 
 ## 确定性
 

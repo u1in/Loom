@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { build, hashFiles } from '../src/pipeline';
@@ -328,8 +328,8 @@ describe('build', () => {
     expect(md.indexOf('# Body')).toBeLessThan(md.indexOf('Top 1'));
     expect(md.indexOf('Top 2')).toBeLessThan(md.indexOf('Bottom'));
   });
-  it('detects nondeterministic plugins and warns on unchanged versions', async () => {
-    const { config, root } = await fixture();
+  it('detects nondeterministic plugins', async () => {
+    const { config } = await fixture();
     let count = 0;
     config.plugins = [
       {
@@ -338,11 +338,13 @@ describe('build', () => {
       },
     ];
     await expect(build(config, { checkDeterminism: true })).rejects.toThrow('Non-deterministic');
-    config.plugins = [];
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  it('builds changed source without creating a version cache', async () => {
+    const { config, root, output } = await fixture();
     await build(config);
     await writeFile(path.join(root, 'src', 'asset.txt'), 'changed');
     await build(config);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('version unchanged'));
+    expect(await readFile(path.join(path.dirname(output), 'asset.txt'), 'utf8')).toBe('changed');
+    await expect(access(path.join(root, '.loom-cache'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

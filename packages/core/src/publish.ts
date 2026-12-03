@@ -65,7 +65,7 @@ export const publishSkills = async (cwd: string, configPath?: string): Promise<v
         .find(([ref]) => ref === releaseRef)?.[1];
 
       const output = path.join(temp, 'output');
-      await build(config, { out: output, skipCache: true });
+      await build(config, { out: output });
       await build(await reloadConfig(), { out: output, check: true });
       const snapshotEnv = {
         ...process.env,

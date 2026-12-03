@@ -91,14 +91,13 @@ export interface BuildOptions {
   check?: boolean;
   checkDeterminism?: boolean;
   reloadConfig?: () => Promise<LoadedConfig>;
-  skipCache?: boolean;
   onDiagnostics?: (diagnostics: readonly LoomDiagnostic[], skillName?: string) => void;
 }
 export const build = async (config: LoadedConfig, options: BuildOptions = {}): Promise<void> => {
   if (options.checkDeterminism) {
     const temp = await mkdtemp(path.join(os.tmpdir(), 'loom-'));
     try {
-      const buildOptions = { ...options, check: false, skipCache: true };
+      const buildOptions = { ...options, check: false };
       const reloadConfig = options.reloadConfig ?? (() => config);
       await buildSkills(await reloadConfig(), buildOptions, path.join(temp, 'a'));
       await buildSkills(await reloadConfig(), buildOptions, path.join(temp, 'b'));
@@ -506,20 +505,6 @@ const buildSkills = async (
       )
         throw new Error(skill.name + ': output missing or out of date');
     } else {
-      const sourceHash = JSON.stringify(await hashFileList(source, [entry, ...sourceFiles].sort()));
-      const cacheFile = path.join(config.rootDir, '.loom-cache', skill.name + '.json');
-      if (!options.skipCache) {
-        try {
-          const old = JSON.parse(await readFile(cacheFile, 'utf8')) as {
-            version: string;
-            hash: string;
-          };
-          if (old.version === version && old.hash !== sourceHash)
-            logger.warn(skill.name + ': source changed but version unchanged (' + version + ')');
-        } catch {
-          // Missing or invalid cache is treated as a first build.
-        }
-      }
       const parent = path.dirname(target),
         tmp = path.join(parent, '.' + skill.name + '.tmp');
       await mkdir(parent, { recursive: true });
@@ -565,10 +550,6 @@ const buildSkills = async (
       } catch (e) {
         await rm(tmp, { recursive: true, force: true });
         throw e;
-      }
-      if (!options.skipCache) {
-        await mkdir(path.dirname(cacheFile), { recursive: true });
-        await writeFile(cacheFile, JSON.stringify({ version, hash: sourceHash }) + '\n');
       }
       logger.info('✔ ' + skill.name + '@' + version + ' → ' + target);
     }

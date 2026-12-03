@@ -260,7 +260,7 @@ import { build, loadConfig } from '@u1in/loom-core';
 await build(await loadConfig(), { check: true });
 ```
 
-`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`、`skipCache`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
+`build()` 还接受 `skill`、`out`、`checkDeterminism`、`reloadConfig`。完整签名见 [Core 程序化 API](packages/core/README.md#程序化-api)。
 
 ## 五、发布
 
@@ -341,7 +341,6 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 - **源码目录会被整个复制**：与入口同级、未命中 `exclude` 的文件（`README.md`、`package.json`、脚本等）都会进产物。把 `SKILL.md` 放进独立目录，或用 `exclude` 过滤掉开发文件。共享 Markdown 放在技能目录外，就不会被带上。
 - **`<import>` 只能指向项目内**：`src` 必须是项目相对的 `.md` 路径，绝对路径、盘符、`..` 越出项目根都直接报错；指令要单独成段，导入文件里也不能再写 `<import>`，要多段公共内容就在入口各写一条。
 - **不要手改产物**：`skills/` 由构建生成，改动会被下一次构建覆盖，`--check` 也会判为过期。
-- **源码变化但版本未变只告警**：该判断依赖 `.loom-cache/`，缓存不参与增量构建。
 - **插件无沙箱**：自定义插件运行在本机进程内，只引入可信模块。
 - **JSON 配置不能写注释**：需要注释、函数或插件实例时改用 `loom.config.js`，要类型检查再换成 `loom.config.ts`。
 
