@@ -1,3 +1,4 @@
+import noticeTemplate from './notice.md?raw';
 import type { Root } from 'mdast';
 import frontmatter from 'remark-frontmatter';
 import parse from 'remark-parse';
@@ -65,12 +66,10 @@ export const checkUpdatesOptionsSchema = z
 const processor = unified().use(parse).use(frontmatter);
 
 const defaultNotice = (file: string, seconds: number): string =>
-  '**执行前**：运行 `node ' +
-  file +
-  '`（只读，' +
-  seconds +
-  ' 秒内返回；无 node 跳过）。' +
-  '输出 `outdated` 时告知用户本地与上游版本并询问是否更新，不自行覆盖；输出其他内容忽略。';
+  noticeTemplate
+    .trimEnd()
+    .replace('{{file}}', () => file)
+    .replace('{{seconds}}', () => String(seconds));
 
 const parseOptions = (input: CheckUpdatesOptions) => {
   const parsed = checkUpdatesOptionsSchema.safeParse(input);
