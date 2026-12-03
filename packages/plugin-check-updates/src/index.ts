@@ -44,7 +44,7 @@ export interface CheckUpdatesAPI {
 }
 
 const DEFAULT_FILE = 'scripts/check-updates.mjs';
-const DEFAULT_TTL_HOURS = 24;
+const DEFAULT_TTL_HOURS = 1;
 const DEFAULT_TIMEOUT_MS = 3000;
 
 export const CHECK_UPDATES_PLUGIN_NAME = 'loom:check-updates';

@@ -37,7 +37,7 @@
 | `file` | 脚本在产物里的路径，默认 `scripts/check-updates.mjs`，必须是 `.mjs` 或 `.js`。 |
 | `source` | 上游 `SKILL.md` 的原文地址。省略时由 `baseUrl` 补上 `SKILL.md`。 |
 | `notice` | 替换入口提示语，`false` 表示只发脚本不插提示。 |
-| `ttlHours` | 上游版本缓存小时数，默认 `24`，`0` 表示每次都请求。 |
+| `ttlHours` | 上游版本缓存小时数，默认 `1`，`0` 表示每次都请求。 |
 | `timeoutMs` | 单次请求超时，默认 `3000`。 |
 
 ## 注意

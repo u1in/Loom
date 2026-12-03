@@ -52,7 +52,7 @@ const setup = async (localVersion: string, upstream: string, extra: Partial<Runt
   const runtime = renderRuntime({
     name: 'demo',
     upstream,
-    ttlHours: 24,
+    ttlHours: 1,
     timeoutMs: 3000,
     depth: 1,
     ...extra,
@@ -157,6 +157,27 @@ describe('check-updates runtime', () => {
     const second = await run(skill, env);
     expect(second.code).toBe(0);
     expect(second.output).toMatchObject({ status: 'outdated', remote: '0.2.0', cached: true });
+  });
+
+  it('refreshes the cache after one hour', async () => {
+    const upstream = await serveVersion('0.2.0');
+    const { skill, env } = await setup('0.1.0', upstream.url);
+    const cacheFile = path.join(env.XDG_CACHE_HOME, 'loom', 'updates', 'demo.json');
+    const writeCache = (ageMinutes: number) =>
+      writeFile(
+        cacheFile,
+        JSON.stringify({
+          upstream: upstream.url,
+          version: '0.1.0',
+          at: Date.now() - ageMinutes * 60000,
+        }),
+      );
+
+    await run(skill, env);
+    await writeCache(59);
+    expect((await run(skill, env)).output).toMatchObject({ remote: '0.1.0', cached: true });
+    await writeCache(61);
+    expect((await run(skill, env)).output).toMatchObject({ remote: '0.2.0', cached: false });
   });
 
   it('gives up when upstream does not answer in time', async () => {

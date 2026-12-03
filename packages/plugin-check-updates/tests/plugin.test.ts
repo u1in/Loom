@@ -92,6 +92,7 @@ describe('checkUpdates', () => {
     const runtime = emitted.get('scripts/check-updates.mjs');
     expect(runtime).toContain('https://git.example/skills/demo/SKILL.md');
     expect(runtime).not.toContain('{{');
+    expect(runtime).toContain('ttlHours: 1,');
 
     expect(harness.transforms).toHaveLength(1);
     const tree = processor.parse(
@@ -108,11 +109,13 @@ describe('checkUpdates', () => {
     checkUpdates({
       file: 'tools/update.js',
       source: 'https://raw.example/demo/SKILL.md',
+      ttlHours: 24,
       notice: '先跑一下 `node tools/update.js`。',
     }).apply(harness.api);
     const emitted = await emitFrom(harness.emitters, 'demo');
     expect([...emitted.keys()]).toEqual(['tools/update.js']);
     expect(emitted.get('tools/update.js')).toContain('https://raw.example/demo/SKILL.md');
+    expect(emitted.get('tools/update.js')).toContain('ttlHours: 24,');
     const tree = processor.parse(['---', 'name: demo', '---', '', '# Demo', ''].join('\n'));
     const result = onlyTransform(harness).run(tree, { skillName: 'demo' });
     expect(result.children[1]?.type).toBe('heading');

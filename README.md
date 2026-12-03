@@ -150,7 +150,7 @@ export default {
   installDoc: { branch: 'skill-release', readme: 'README.md' },
   environment: { skills: ['git-commit'] },
   interaction: { skills: ['git-commit'] },
-  checkUpdates: { ttlHours: 24, timeoutMs: 3000 },
+  checkUpdates: { ttlHours: 1, timeoutMs: 3000 },
   lint: {
     gate: true,
     failOn: 'error',
