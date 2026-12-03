@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const CONFIG = {
   name: "git-commit",
   upstream: "https://raw.githubusercontent.com/u1in/loom/main/examples/skills/git-commit/SKILL.md",
-  ttlHours: 24,
+  ttlHours: 1,
   timeoutMs: 3000,
   skillMd: "../SKILL.md",
 };

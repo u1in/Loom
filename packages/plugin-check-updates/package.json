@@ -1,6 +1,6 @@
 {
   "name": "@u1in/loom-plugin-check-updates",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Loom plugin that ships a read-only upstream version check with each Skill.",
   "exports": {
