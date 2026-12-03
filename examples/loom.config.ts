@@ -52,10 +52,10 @@ export default defineConfig({
     metadata: [{ path: 'category', value: 'git' }],
   },
   plugins: [
-    // 提交前：把常踩的坑补在正文前面
-    prefixPlugin({ content: [{ file: 'src/partials/before-commit.md' }] }),
+    // 提交前：把常踩的坑补在正文前面（插件与 <import> 的路径都相对项目根）
+    prefixPlugin({ content: [{ file: 'partials/before-commit.md' }] }),
     // 提交后：补齐善后步骤
-    suffixPlugin({ content: [{ file: 'src/partials/after-commit.md' }] }),
+    suffixPlugin({ content: [{ file: 'partials/after-commit.md' }] }),
     commitTypes,
   ],
 });

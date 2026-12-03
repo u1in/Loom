@@ -20,12 +20,12 @@ metadata:
 2. 归纳改动的意图，选类型：`feat` / `fix` / `refactor` / `docs` / `build` / `test` / `chore`。
 3. 标题 72 字符内、动词开头；需要解释动机时再写正文。
 
+<!-- <import src="./partials/commit-format.md" /> -->
+
 ## 输出
 
-只给提交信息本身，放在代码块里：
-
-```text
-fix(parser): 修正行内 import 的边界处理
-```
+只给提交信息本身，放在代码块里，不解释、不凑条目。
 
 破坏性变更在类型后加 `!`，正文补一段 `BREAKING CHANGE:` 和迁移方式。
+
+<!-- <import src="./partials/rewrite-history.md" when="已推送的历史需要改写，或分支与远端分叉时" /> -->

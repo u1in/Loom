@@ -22,8 +22,22 @@ test('build wraps the skill body with the injected checklists', async () => {
   assert.match(entry, /owner: devx/);
   assert.deepEqual(
     [...entry.matchAll(/^## (.+)$/gm)].map((match) => match[1]),
-    ['提交前检查', '何时使用', '步骤', '输出', '提交后', '类型速查'],
+    ['提交前检查', '何时使用', '步骤', '提交信息格式', '输出', '提交后', '类型速查'],
   );
+});
+
+test('markdown imports expand inline and ship a conditional reference', async () => {
+  const entry = await readFile(path.join(root, 'skills/git-commit/SKILL.md'), 'utf8');
+  assert.match(entry, /## 提交信息格式\n\n标题一行/);
+  assert.match(
+    entry,
+    /已推送的历史需要改写，或分支与远端分叉时，阅读 \[改写历史前的确认\]\(references\/loom\/rewrite-history\.md\)。/,
+  );
+  const reference = await readFile(
+    path.join(root, 'skills/git-commit/references/loom/rewrite-history.md'),
+    'utf8',
+  );
+  assert.match(reference, /^# 改写历史前的确认\n/);
 });
 
 test('the injected content trips the declared entry budget', () => {

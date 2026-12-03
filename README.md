@@ -28,51 +28,85 @@
 
 ## 二、快速开始
 
-需要 Node.js 20 或更高版本。两个例子任选其一：CLI 方式跑最简，npm 方式连同一份完整配置一起给出。字段含义见「三、配置」，构建与产物见「四、构建」，发布流程见「五、发布」。
+需要 Node.js 20 或更高版本。两个例子用的是同一份 `git-commit` 技能——也就是 [examples](examples/README.md) 里那份，差别只在文件放在哪儿、配了什么。例子里的技能没声明 `metadata.loom.budget`，examples 那份声明了，用来演示入口预算诊断。字段含义见「三、配置」，构建与产物见「四、构建」，发布流程见「五、发布」。
 
 ### 1. CLI 方式：最简
 
-用 `npx` 直接运行，项目不需要安装依赖。使用默认配置时，在运行命令的目录里创建 `SKILL.md` 即可。也可以用 `SKILL.source.md`，两个文件都存在时优先读取它。
+用 `npx` 直接运行，项目不需要安装依赖，也不需要配置文件。在运行命令的目录里创建 `SKILL.md` 即可；也可以用 `SKILL.source.md`，两个文件都存在时优先读取它。公共段落用 `<import>` 复用，`src` 相对于配置文件所在目录解析，没有配置文件时就是当前目录。
 
-`SKILL.md`
+`git-commit/SKILL.md`
 ```md
 ---
-name: pr-review
-description: Review changes for correctness and regressions.
+name: git-commit
+description: 根据暂存区改动生成符合 Conventional Commits 的提交信息。
 metadata:
   version: 0.1.0
 ---
 
-# PR Review
+# Git Commit
 
 ## 何时使用
 
-用户要求审查待合并的改动，或想知道这次提交会不会引入回归时。
+暂存区已有改动但还没有提交信息，或用户说「帮我写个 commit」时。
 
 ## 步骤
 
-1. 用 `git diff --stat origin/main...HEAD` 确认改动范围。
-2. 逐个文件读 diff，重点看边界条件、错误处理和并发。
-3. 需要更多上下文时，往上读被改函数的调用方，而不是通读整个仓库。
+1. `git diff --cached --stat` 看范围，`git diff --cached` 看具体改动。
+2. 归纳改动的意图，选类型：`feat` / `fix` / `refactor` / `docs` / `build` / `test` / `chore`。
+3. 标题 72 字符内、动词开头；需要解释动机时再写正文。
+
+<!-- <import src="./partials/commit-format.md" /> -->
 
 ## 输出
 
-按「阻断 / 建议 / 疑问」分组，每条给出文件、行号和具体改法。没有问题就直说没有问题，不凑条目。
+只给提交信息本身，放在代码块里，不解释、不凑条目。
+
+破坏性变更在类型后加 `!`，正文补一段 `BREAKING CHANGE:` 和迁移方式。
+
+<!-- <import src="./partials/rewrite-history.md" when="已推送的历史需要改写，或分支与远端分叉时" /> -->
+```
+
+`git-commit/partials/commit-format.md`
+````md
+## 提交信息格式
+
+标题一行，`类型(范围): 描述`，范围可省略：
+
+```text
+feat(parser): 支持行内 import
+fix: 修正空指针
+```
+
+正文写动机和影响，不复述 diff 里已有的内容。
+````
+
+`git-commit/partials/rewrite-history.md`
+```md
+# 改写历史前的确认
+
+- 只改还没推送的提交，已经推送的用 `git revert` 再提一次。
+- 必须改写时先 `git branch backup`，改完确认没问题再删。
+- 改写后即使还没推送，也通知协作者，避免他们基于旧提交继续改。
 ```
 
 ```bash
+cd git-commit
 npx --yes @u1in/loom-core build
 ```
 
-产物写在 `skills/pr-review/SKILL.md`，可以直接安装这份产物：
+两条 `<import>` 是公共 Markdown 的两种用法：只写 `src` 的把文件原位展开进入口，展开内容计入入口体积；带 `when` 的不展开，只在入口留一句话和链接，文件随产物打包到 `references/loom/`，`when` 的文案就是给 agent 的阅读条件。同一个文件被多处引用只打包一份，代码块里的指令示例保持原样，导入文件里不能再写 `<import>`。
+
+产物写在 `skills/git-commit/`，可以直接安装这份产物：
 
 ```bash
-npx skills add ./skills/pr-review
+npx skills add ./skills/git-commit
 ```
+
+源码目录会被整体复制，所以 `partials/` 也进了产物。下一节把技能放进 `src/skills/`、共享 Markdown 留在项目根，产物里就只剩实际用到的文件。
 
 ### 2. npm 方式：完整配置
 
-安装到项目，用一份完整的 `loom.config.js` 演示全部字段，并带一个自定义插件。源码按 `skillsPath` 的约定放在 `src/pr-review/SKILL.source.md`，内容与上面 CLI 示例的 `SKILL.md` 相同，文件名用 `.source.md` 以便和产物里的 `SKILL.md` 区分。
+安装到项目，用一份完整的 `loom.config.js` 演示全部字段，并带一个自定义插件。源码还是上面那份技能，按 `skillsPath` 的约定放在 `src/skills/git-commit/SKILL.source.md`，文件名用 `.source.md` 以便和产物里的 `SKILL.md` 区分；`partials/` 留在项目根，两条 `<import>` 一个字都不用改。
 
 ```bash
 npm install -D @u1in/loom-core @u1in/loom-plugin-prefix
@@ -84,8 +118,8 @@ npm pkg set scripts.build="loom build"
 import { prefixPlugin } from '@u1in/loom-plugin-prefix';
 
 // 自定义插件：给每个 Skill 末尾追加团队统一的复查项
-const reviewChecklist = {
-  name: 'review-checklist',
+const commitChecklist = {
+  name: 'commit-checklist',
   priority: 'late',
   apply: (api) => {
     api.addTransform((tree) => {
@@ -96,7 +130,7 @@ const reviewChecklist = {
           children: [
             {
               type: 'text',
-              value: '新增分支是否有测试覆盖、错误路径是否会回滚、改动的接口有没有调用方要同步。',
+              value: '依赖升级有没有说明原因、接口改动有没有同步调用方、破坏性变更有没有写迁移方式。',
             },
           ],
         },
@@ -107,15 +141,15 @@ const reviewChecklist = {
 };
 
 export default {
-  skillsPath: 'src/*/SKILL.source.md',
-  exclude: ['package.json', '**/node_modules/**'],
+  skillsPath: 'src/skills/*/SKILL.source.md',
+  exclude: ['**/node_modules/**'],
   output: 'dist',
   baseUrl: 'https://raw.githubusercontent.com/you/repo/skill-release/skills/{{name}}/',
   publish: { branch: 'skill-release', commitMessage: 'chore(release): publish skills' },
   variables: { PROJECT_NAME: 'MyProject' },
   installDoc: { branch: 'skill-release', readme: 'README.md' },
-  environment: { skills: ['pr-review'] },
-  interaction: { skills: ['pr-review'] },
+  environment: { skills: ['git-commit'] },
+  interaction: { skills: ['git-commit'] },
   checkUpdates: { ttlHours: 24, timeoutMs: 3000 },
   lint: {
     gate: true,
@@ -125,12 +159,15 @@ export default {
     allowPlaceholder: ['{{sample}}'],
   },
   injections: {
-    metadata: [{ skills: ['pr-review'], path: 'category', value: 'review' }],
+    metadata: [{ skills: ['git-commit'], path: 'category', value: 'git' }],
   },
   replacements: [
-    { search: 'TODO', replace: '{{PROJECT_NAME}}', skills: ['pr-review'], files: ['**/*.md'] },
+    { search: 'TODO', replace: '{{PROJECT_NAME}}', skills: ['git-commit'], files: ['**/*.md'] },
   ],
-  plugins: [prefixPlugin({ content: ['只审查本次改动涉及的代码，不顺手评价未改动的部分。'] }), reviewChecklist],
+  plugins: [
+    prefixPlugin({ content: ['{{PROJECT_NAME}} 的提交约定：只提交本次改动，不夹带无关修改。'] }),
+    commitChecklist,
+  ],
 };
 ```
 
@@ -144,7 +181,7 @@ export default {
 
 这份配置对 CLI 方式同样有效：把它放进项目根目录，`npx --yes @u1in/loom-core build` 读的就是它。
 
-`variables`、`replacements` 和 `injections` 都作用在正文上：`{{PROJECT_NAME}}` 会替换成 `MyProject`，`TODO` 也会换成同一个值，`metadata.loom.injections.category` 出现在产物 frontmatter 里。
+产物在 `dist/skills/git-commit/`。`variables` 和 `replacements` 作用在正文上：`prefixPlugin` 注入的那句里的 `{{PROJECT_NAME}}` 换成 `MyProject`，`metadata.loom.injections.category` 出现在产物 frontmatter 里；这份技能的正文里没有 `TODO`，那条替换规则不会改动任何文件，想验证它就在正文里写一个。`<import>` 与 `prefixPlugin` 的 `file` 都相对项目根解析，所以共享 Markdown 放在 `partials/` 而不是技能目录里，也就不必担心被源码目录整体复制进产物。
 
 ## 三、配置
 
@@ -173,15 +210,15 @@ export default {
 | `replacements` | 空 | `{ search, replace, flags?, skills?, files? }[]`，`flags` 为 `g` / `i` / `gi` / `ig` 时按正则解释 |
 | `plugins` | 空 | JSON 用 `{ name, options }` 或 `{ module, export?, options? }`；JS/TS 用插件实例 |
 
-配置是 `strict` 校验：**未知字段直接报错**，拼错的选项不会静默忽略。字段细节、`<import>` 语法、变量插值和发布规则见 [Core 配置](packages/core/README.md#配置)。
+配置是 `strict` 校验：**未知字段直接报错**，拼错的选项不会静默忽略。字段细节与发布规则见 [Core 配置](packages/core/README.md#配置)，`<import>` 的写法见 [在正文中引入共享 Markdown](packages/core/README.md#在正文中引入共享-markdown)。
 
 `skillsPath` 的每个匹配文件算一个 Skill，以文件所在目录为源码目录，产物目录名取 frontmatter 的 `name`。它与 `skills` 互斥，需要显式指定源码目录和入口时改用列表：
 
 ```json
-"skills": [{ "name": "pr-review", "source": "src/pr-review", "entry": "SKILL.source.md" }]
+"skills": [{ "name": "git-commit", "source": "src/skills/git-commit", "entry": "SKILL.source.md" }]
 ```
 
-`plugins` 里的 `prefix`、`suffix`、`install-doc`、`check-updates` 等是固定的官方插件名，也可以用 `{ "module": "./plugins/review.mjs", "export": "review" }` 引用自定义模块。显式注册的插件优先于自动注册，同名插件不会再自动加一份。上面的 `loom.config.js` 就是直接写插件实例；换成 `loom.config.ts` 时再用 `defineConfig` 包一层，可以拿到完整的类型检查。
+`plugins` 里的 `prefix`、`suffix`、`install-doc`、`check-updates` 等是固定的官方插件名，也可以用 `{ "module": "./plugins/checklist.mjs", "export": "checklist" }` 引用自定义模块。显式注册的插件优先于自动注册，同名插件不会再自动加一份。上面的 `loom.config.js` 就是直接写插件实例；换成 `loom.config.ts` 时再用 `defineConfig` 包一层，可以拿到完整的类型检查。
 
 ### 3. 默认打开的设置
 
@@ -206,13 +243,13 @@ npx --yes @u1in/loom-core build   # 零安装
 npm run build                     # 已安装到项目
 ```
 
-产物写到 `<output>/skills/<name>/`，上面示例里落在 `dist/skills/pr-review/`，含 `SKILL.md`、`INSTALL.md`、改写为绝对地址的链接，以及 `scripts/check-updates.mjs`。源码目录里的 `references/`、脚本和其他资源会一并复制。
+产物写到 `<output>/skills/<name>/`，上面示例里落在 `dist/skills/git-commit/`，含 `SKILL.md`、`INSTALL.md`、改写为绝对地址的链接、按需引用的 `references/loom/rewrite-history.md`，以及 `scripts/check-updates.mjs`。源码目录里的 `references/`、脚本和其他资源会一并复制。
 
 常用参数如下，完整列表见「六、CLI 命令」：
 
 - `--check`：不写盘，比较现有产物与当前源码，适合放进 CI
 - `--check-determinism`：连续构建两次并比对哈希，兜住不确定性
-- `--skill pr-review`：只构建指定的 Skill
+- `--skill git-commit`：只构建指定的 Skill
 - `--out ./dist`：临时覆盖输出目录
 
 需要把构建嵌进自己的脚本时，直接调 API：
@@ -270,7 +307,7 @@ npm run release
 | --- | --- |
 | `loom build` | 构建全部 Skill |
 | `loom build --config ./build.json` | 使用指定的配置文件 |
-| `loom build --skill pr-review` | 只构建指定 Skill |
+| `loom build --skill git-commit` | 只构建指定 Skill |
 | `loom build --out ./dist` | 输出到项目根目录的 `dist/skills/` |
 | `loom build --check` | 不写盘，比较现有产物与当前源码 |
 | `loom build --check-determinism` | 连续构建两次并比较产物哈希 |
@@ -301,7 +338,8 @@ Core 默认注册产物检查、环境探测和交互插件。有 `baseUrl` 时�
 - **安装来源只能从 GitHub / GitLab 的 raw 地址推导**：自定义域名或自建 Git 服务的 `baseUrl` 推导不出安装链接，构建会报错并提示配置 `installDoc.source`。想彻底不生成安装文档就设 `"installDoc": false`。
 - **占位符残留会阻断构建**：未定义的 `{{VAR}}` 只告警并原样保留，但最终产物里剩余的占位符会触发 `LOOM101`。
 - **`--publish` 要求干净工作区**：从本地 `HEAD` 构建，发布分支需处于未检出状态，且不能与 `--skill`、`--out`、`--check`、`--check-determinism` 同时使用。
-- **源码目录会被整个复制**：与入口同级、未命中 `exclude` 的文件（`README.md`、`package.json`、脚本等）都会进产物。把 `SKILL.md` 放进独立目录，或用 `exclude` 过滤掉开发文件。
+- **源码目录会被整个复制**：与入口同级、未命中 `exclude` 的文件（`README.md`、`package.json`、脚本等）都会进产物。把 `SKILL.md` 放进独立目录，或用 `exclude` 过滤掉开发文件。共享 Markdown 放在技能目录外，就不会被带上。
+- **`<import>` 只能指向项目内**：`src` 必须是项目相对的 `.md` 路径，绝对路径、盘符、`..` 越出项目根都直接报错；指令要单独成段，导入文件里也不能再写 `<import>`，要多段公共内容就在入口各写一条。
 - **不要手改产物**：`skills/` 由构建生成，改动会被下一次构建覆盖，`--check` 也会判为过期。
 - **源码变化但版本未变只告警**：该判断依赖 `.loom-cache/`，缓存不参与增量构建。
 - **插件无沙箱**：自定义插件运行在本机进程内，只引入可信模块。

@@ -330,6 +330,8 @@ const plugin: LoomPlugin = {
 
 确定性只覆盖核心与内置能力；配置里的随机值、时间戳，以及会读取环境的插件都可能破坏它，请用 `loom build --check-determinism` 在 CI 中兜底。
 
+## Markdown 写作
+
 ### 在正文中引入共享 Markdown
 
 在希望出现正文或链接的位置写下一条独立的 Markdown 注释。`src` 相对于 Loom 配置文件目录，指向项目内的 `.md` 文件。
