@@ -1,5 +1,11 @@
 # @u1in/loom-core
 
+## 0.15.0
+
+### Minor Changes
+
+- 5ec91be: 移除 `.loom-cache` 源码版本告警机制和 `build()` 的 `skipCache` 选项。
+
 ## 0.14.1
 
 ### Patch Changes
